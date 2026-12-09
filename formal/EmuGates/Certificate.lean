@@ -31,7 +31,7 @@ What is proved, for general `0 < c < 1` and `0 < τ` (the pre-registered instanc
   holds. So `δ * τ ≤ √(1 - c)` is exactly the set of error levels that certify the gate for
   every Jacobian. This is a worst case over `J`: for one particular `J` a larger error may
   still pass (`not_flagged_of_zero_jacobian`). The same threshold is sharp for Jacobians
-  between two different spaces, such as `ℝ^d → ℝ^m` (`certificate_threshold`).
+  between two different spaces, such as `ℝ^d → ℝ^m` with `d, m ≥ 1` (`certificate_threshold`).
 * Restriction to a subspace (`opNorm_comp_subtypeL_le`, `not_invented_restrict`,
   `not_lost_restrict`, `certificate_restrict`, `certificate_free`, `certificate_P3`).
   Restricting `J` and `E` to a subspace `S` cannot increase `‖E‖`, and restricting the two
@@ -39,7 +39,9 @@ What is proved, for general `0 < c < 1` and `0 < τ` (the pre-registered instanc
   on which P3 is evaluated (`freeSubspace`, `freeSubspace_eq_span`). The threshold stays sharp
   on every subspace that contains a nonzero vector (`certificate_restrict_iff`,
   `certificate_threshold_on_subspace`); for P3 at the pre-registered constants it reads
-  `δ * ln 1.5 ≤ 3/5` as soon as one coordinate is free (`certificate_P3_iff`).
+  `δ * ln 1.5 ≤ 3/5` as soon as one coordinate is free and the output space is not the zero
+  space (`certificate_P3_iff`): `‖E‖ ≤ 1.479` always passes (`certificate_P3_numeric`) and
+  `‖E‖ = 1.48` can fail (`certificate_P3_sharp_numeric`).
 * A convenience beyond the target claim (`opNorm_le_sqrt_sum_sq_columns`,
   `certificate_of_columns`): on `ℝ^d` the hypothesis `‖E‖ ≤ δ` follows from a bound on the
   summed squared column norms of `E`.
