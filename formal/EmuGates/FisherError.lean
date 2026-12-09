@@ -14,7 +14,7 @@ Jacobian error satisfies `‖E‖ ≤ δ` (operator norm), as in the Jacobian-er
 ratio bound is `RatioLe τ κ qe qb`.
 
 What this file proves (general `τ > 0`; the pre-registered instances `τ = τPre = ln 1.5`,
-`c = cPre = 0.64` are at the end):
+`c = cPre = 0.64` are in section 6):
 
 * `regularised_two_sided`, `ratioLe_of_opNorm_le` — **T2b**: with `x = δ·τ` and `κ ≥ 1` such
   that `x ≤ (κ − 1)/√κ`, for all `v`
@@ -33,11 +33,10 @@ What this file proves (general `τ > 0`; the pre-registered instances `τ = τPr
 
 What this file does not prove: that the maximum over generalised eigenvalues equals the
 supremum over Rayleigh quotients (Courant–Fischer; `EmuGates.Basic` takes the Rayleigh form
-as the definition), and nothing about any emulator on real data.
+as the definition), the direct certificate itself, and anything about an emulator on real
+data.
 -/
 import EmuGates.Basic
-
-noncomputable section
 
 namespace EmuGates.FisherError
 
@@ -68,7 +67,7 @@ theorem quad_le {a n x κ : ℝ} (hκ : 1 ≤ κ) (hxκ : κ * x ^ 2 ≤ (κ - 1
 
 /-- For `κ ≥ 1` the quadratic form of `quad_le` is positive semidefinite **exactly when**
 `κ x² ≤ (κ−1)²`: the condition used in T2b cannot be weakened at the level of this
-inequality. (The witnesses are `a = x`, `n = κ − 1`.) -/
+inequality. (The witnesses are `a = x`, `n = κ − 1`, and `a = x`, `n = 1` when `κ = 1`.) -/
 theorem quad_le_iff {x κ : ℝ} (hκ : 1 ≤ κ) :
     (∀ a n : ℝ, (a + x * n) ^ 2 + n ^ 2 ≤ κ * (a ^ 2 + n ^ 2)) ↔ κ * x ^ 2 ≤ (κ - 1) ^ 2 := by
   refine ⟨fun h => ?_, fun h a n => quad_le hκ h⟩
@@ -126,6 +125,16 @@ theorem le_div_sqrt_iff_arsinh_le {x κ : ℝ} (hκ : 0 < κ) :
   rw [← Real.arsinh_sinh (1 / 2 * Real.log κ), Real.arsinh_le_arsinh, sinh_half_log hκ]
   constructor <;> intro h <;> linarith
 
+/-- The closed-form value is where the condition of T2b holds with equality: for
+`κ = exp(2·arsinh(x/2))` one has `(κ − 1)/√κ = x` (this is `2 sinh(arsinh(x/2)) = x`). -/
+theorem sub_one_div_sqrt_exp_two_arsinh (x : ℝ) :
+    (Real.exp (2 * Real.arsinh (x / 2)) - 1) / Real.sqrt (Real.exp (2 * Real.arsinh (x / 2))) =
+      x := by
+  have h := sinh_half_log (Real.exp_pos (2 * Real.arsinh (x / 2)))
+  rw [Real.log_exp, show (1 : ℝ) / 2 * (2 * Real.arsinh (x / 2)) = Real.arsinh (x / 2) by ring,
+    Real.sinh_arsinh] at h
+  linarith
+
 /-- `√4 = 2` (used by the examples). -/
 theorem sqrt_four : Real.sqrt 4 = 2 := by
   rw [show (4 : ℝ) = 2 ^ 2 by norm_num]
@@ -171,7 +180,8 @@ emulator Jacobian with `‖E‖ ≤ δ` (operator norm), let `τ > 0`, and let `
 
 That is: every generalised Rayleigh quotient of the pencil `(F_emu + I/τ², F_box + I/τ²)`
 lies in `[1/κ, κ]`, with no assumption on `J`. `V`, `W` are arbitrary real normed spaces
-(take `EuclideanSpace ℝ (Fin d)` for `ℝ^d`); only the triangle inequality is used.
+(take `EuclideanSpace ℝ (Fin d)` for `ℝ^d`); the proof uses only the triangle inequality and
+`‖E v‖ ≤ ‖E‖ ‖v‖`.
 
 Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
 eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
@@ -219,8 +229,9 @@ example : RatioLe (1 : ℝ) 4
   `|½ ln ( xᵀ(F_emu + I/τ²)x / xᵀ(F_box + I/τ²)x )| ≤ arsinh(δ·τ/2)`,
 
 with `F_box = JᵀJ`, `F_emu = (J+E)ᵀ(J+E)`. The bound does not depend on the box Jacobian
-`J`. (With `t = arsinh(δτ/2)` and `κ = exp(2t)` one has `(κ − 1)/√κ = 2 sinh t = δτ`, so this
-is the two-sided bound at the smallest admissible `κ`.)
+`J`. (With `t = arsinh(δτ/2)` and `κ = exp(2t)` one has `(κ − 1)/√κ = 2 sinh t = δτ`, see
+`sub_one_div_sqrt_exp_two_arsinh`, so this is the two-sided bound at the smallest `κ` that
+T2b allows.)
 
 Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
 eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
@@ -252,6 +263,31 @@ example (d m : ℕ) (J E : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace �
     FisherErrLe τPre (fisherForm (J + E)) (fisherForm J) (Real.arsinh (‖E‖ * τPre / 2)) :=
   fisherErrLe_arsinh τPre_pos le_rfl
 
+/-- **T2b (closed form on a subspace).** The bound survives restriction to any subspace `S`
+of parameter space, for instance the coordinates not at a bound: for the restricted Jacobians
+`J|_S`, `(J+E)|_S` (whose Fisher matrices are the compressions of `F_box`, `F_emu` to `S`) and
+the identity of `S`, still `E_F ≤ arsinh(δ·τ/2)`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)."; the structural comparison is "one eigenvalue
+test on the free subspace". -/
+theorem fisherErrLe_arsinh_restrict {τ δ : ℝ} (hτ : 0 < τ) {J E : V →L[ℝ] W} (hE : ‖E‖ ≤ δ)
+    (S : Submodule ℝ V) :
+    FisherErrLe τ (fisherForm ((J + E).comp S.subtypeL)) (fisherForm (J.comp S.subtypeL))
+      (Real.arsinh (δ * τ / 2)) := by
+  have hE' : ‖E.comp S.subtypeL‖ ≤ δ :=
+    calc ‖E.comp S.subtypeL‖ ≤ ‖E‖ * ‖S.subtypeL‖ := ContinuousLinearMap.opNorm_comp_le _ _
+      _ ≤ ‖E‖ * 1 := mul_le_mul_of_nonneg_left S.norm_subtypeL_le (norm_nonneg E)
+      _ ≤ δ := by rw [mul_one]; exact hE
+  have h := fisherErrLe_arsinh hτ (J := J.comp S.subtypeL) hE'
+  rwa [← ContinuousLinearMap.add_comp] at h
+
+/-- The restricted regularised form is the restriction of the regularised form: for `s ∈ S`
+it is `‖J s‖² + ‖s‖²/τ²`. -/
+example (τ : ℝ) (J : V →L[ℝ] W) (S : Submodule ℝ V) (s : S) :
+    regForm τ (fisherForm (J.comp S.subtypeL)) s = ‖J (s : V)‖ ^ 2 + ‖(s : V)‖ ^ 2 / τ ^ 2 :=
+  rfl
+
 end Maps
 
 /-! ## 3. "Equivalently": the family of ratio bounds is the single bound on `E_F` -/
@@ -274,6 +310,8 @@ two-sided bounds of T2b,
 
 holds if and only if `E_F ≤ arsinh(x/2)`. So the two formulations of T2b (`x = δ·τ`) are the
 same statement about the pair of forms, not merely two consequences of `‖E‖ ≤ δ`.
+(`x ≥ 0` cannot be dropped: for `x < 0` and `qe = qb` on a nontrivial space the left side
+holds and the right side fails. For `x = δ·τ` with `‖E‖ ≤ δ` it holds automatically.)
 
 Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
 eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
@@ -599,15 +637,20 @@ end Sharp
 
 /-! ## 5. Remarks: `E_F` and the INVENTED / LOST rule
 
-`E_F` is reported and gates nothing; the gated structural rule is
+These remarks go beyond the T2b target; they record how the reported statistic relates to the
+gated rule. `E_F` is reported and gates nothing; the gated structural rule is
 
 > INVENTED if F_emu ⋠ F_box/0.64 + I/τ². [...] LOST if F_box ⋠ F_emu/0.64 + I/τ². The mirror
 > image.
 
-For a structural factor `c ≥ 1/2` the two are related by
-`E_F ≤ ½ ln(1/c)  ⟹  neither INVENTED nor LOST  ⟹  E_F ≤ ½ ln 2`.
-Through `E_F` a Jacobian-error budget `δτ ≤ (1 − c)/√c` therefore certifies "not flagged";
-it is never larger than the budget `δτ ≤ √(1 − c)` of the direct certificate. -/
+Below, "not flagged" means neither INVENTED nor LOST. For a structural factor `1/2 ≤ c ≤ 1`:
+
+  `E_F ≤ ½ ln(1/c)  ⟹  not flagged  ⟹  E_F ≤ ½ ln 2`,
+
+and neither threshold can be improved (`exists_invented_of_half_log_inv_lt`,
+`exists_not_flagged_fisherErr_half_log_two`). Through `E_F`, a Jacobian-error budget
+`δτ ≤ (1 − c)/√c` therefore certifies "not flagged"; it is never larger than the budget
+`δτ ≤ √(1 − c)` of the direct certificate. -/
 
 section Remarks
 
@@ -656,8 +699,7 @@ theorem ratioLe_of_not_flagged {c τ κ : ℝ} (hc : 0 < c) {qe qb : V → ℝ}
 
 /-- **T2b (remark: a small reported `E_F` implies "not flagged").** Let `qe`, `qb` be
 nonnegative forms vanishing at `0`, `τ > 0`, `c > 0`. If `E_F ≤ t` with `t ≤ ½ ln(1/c)` and
-`t ≤ ½ ln 2`, then the pair is neither INVENTED nor LOST at structural factor `c`. For
-`c ≥ 1/2` the first condition implies the second.
+`t ≤ ½ ln 2`, then the pair is neither INVENTED nor LOST at structural factor `c`.
 
 Pre-registration: "INVENTED if F_emu ⋠ F_box/0.64 + I/τ². [...] LOST if
 F_box ⋠ F_emu/0.64 + I/τ². The mirror image." -/
@@ -676,6 +718,24 @@ theorem not_flagged_of_fisherErrLe {c τ t : ℝ} (hτ : 0 < τ) (hc : 0 < c) {q
   rw [le_div_iff₀ hc] at h1
   exact h1
 
+/-- **T2b (remark: `E_F ≤ ½ ln(1/c)` implies "not flagged", for `c ≥ 1/2`).** Let `qe`, `qb`
+be nonnegative forms vanishing at `0`, `τ > 0` and `c ≥ 1/2`. If `E_F ≤ ½ ln(1/c)`, then the
+pair is neither INVENTED nor LOST at structural factor `c`.
+
+Pre-registration: "INVENTED if F_emu ⋠ F_box/0.64 + I/τ². [...] LOST if
+F_box ⋠ F_emu/0.64 + I/τ². The mirror image." -/
+theorem not_flagged_of_fisherErrLe_half_log_inv {c τ : ℝ} (hτ : 0 < τ) (hc : 1 / 2 ≤ c)
+    {qe qb : V → ℝ} (hqe : ∀ v, 0 ≤ qe v) (hqb : ∀ v, 0 ≤ qb v) (hqe0 : qe 0 = 0)
+    (hqb0 : qb 0 = 0) (h : FisherErrLe τ qe qb (1 / 2 * Real.log (1 / c))) :
+    ¬ Invented c τ qe qb ∧ ¬ Lost c τ qe qb := by
+  have hc0 : 0 < c := by linarith
+  refine not_flagged_of_fisherErrLe hτ hc0 hqe hqb hqe0 hqb0 le_rfl ?_ h
+  have h1 : 1 / c ≤ 2 := by
+    rw [div_le_iff₀ hc0]
+    linarith
+  have h2 : Real.log (1 / c) ≤ Real.log 2 := Real.log_le_log (by positivity) h1
+  linarith
+
 /-- **T2b (remark: "not flagged" bounds the reported `E_F`).** Let `qe`, `qb` be nonnegative
 forms vanishing at `0`, `τ > 0` and `c ≥ 1/2`. If the pair is neither INVENTED nor LOST at
 structural factor `c`, then `E_F ≤ ½ ln 2`.
@@ -692,6 +752,113 @@ theorem fisherErrLe_of_not_flagged {c τ : ℝ} (hτ : 0 < τ) (hc : 1 / 2 ≤ c
     exact Real.exp_log (by norm_num)
   rw [e]
   exact ratioLe_of_not_flagged (by linarith) hqe hqb (by linarith) le_rfl hI hL
+
+/-- Fisher form of a multiple of the identity on `ℝ`: `x ↦ s² x²`. -/
+theorem fisherForm_smul_id (s x : ℝ) :
+    fisherForm (s • ContinuousLinearMap.id ℝ ℝ) x = s ^ 2 * x ^ 2 := by
+  simp only [fisherForm_apply, smul_apply, ContinuousLinearMap.id_apply, norm_smul,
+    Real.norm_eq_abs, mul_pow, sq_abs]
+
+/-- Regularised Fisher form of a multiple of the identity on `ℝ`: `x ↦ s² x² + x²/τ²`. -/
+theorem regForm_smul_id (τ s x : ℝ) :
+    regForm τ (fisherForm (s • ContinuousLinearMap.id ℝ ℝ)) x =
+      s ^ 2 * x ^ 2 + x ^ 2 / τ ^ 2 := by
+  simp only [regForm, fisherForm_smul_id, Real.norm_eq_abs, sq_abs]
+
+/-- **T2b (remark: the threshold `½ ln(1/c)` cannot be raised).** Let `τ > 0`, `0 < c ≤ 1`
+and `t > ½ ln(1/c)`. Then there are one-dimensional Jacobians `Je`, `Jb` with `E_F ≤ t` that
+are INVENTED at structural factor `c`. So `E_F ≤ t` certifies "not flagged" only for
+`t ≤ ½ ln(1/c)`. (The pair has a tightly constrained box direction, where the rule compares
+the two Fisher informations with the factor `1/c` alone.)
+
+Pre-registration: "INVENTED if F_emu ⋠ F_box/0.64 + I/τ²." -/
+theorem exists_invented_of_half_log_inv_lt {c τ t : ℝ} (hτ : 0 < τ) (hc : 0 < c)
+    (hc1 : c ≤ 1) (ht : 1 / 2 * Real.log (1 / c) < t) :
+    ∃ Je Jb : ℝ →L[ℝ] ℝ, FisherErrLe τ (fisherForm Je) (fisherForm Jb) t ∧
+      Invented c τ (fisherForm Je) (fisherForm Jb) := by
+  have hN : 0 < 1 / τ ^ 2 := by positivity
+  have hκc : 1 / c < Real.exp (2 * t) :=
+    calc 1 / c = Real.exp (Real.log (1 / c)) := (Real.exp_log (by positivity)).symm
+      _ < Real.exp (2 * t) := Real.exp_lt_exp.mpr (by linarith)
+  have hε : 0 < Real.exp (2 * t) - 1 / c := sub_pos.mpr hκc
+  have h1c : 1 ≤ 1 / c := by
+    rw [le_div_iff₀ hc]
+    linarith
+  have h1κ : 1 ≤ Real.exp (2 * t) := h1c.trans hκc.le
+  obtain ⟨B, hB0, hB⟩ : ∃ B : ℝ, 0 < B ∧ (Real.exp (2 * t) - 1 / c) * B = 3 * (1 / τ ^ 2) :=
+    ⟨3 * (1 / τ ^ 2) / (Real.exp (2 * t) - 1 / c), by positivity, mul_div_cancel₀ _ hε.ne'⟩
+  have hBc : B ≤ B / c := by
+    rw [le_div_iff₀ hc]
+    nlinarith
+  have hA0 : 0 ≤ B / c + 2 * (1 / τ ^ 2) := by positivity
+  refine ⟨Real.sqrt (B / c + 2 * (1 / τ ^ 2)) • ContinuousLinearMap.id ℝ ℝ,
+    Real.sqrt B • ContinuousLinearMap.id ℝ ℝ, ?_, ⟨1, ?_⟩⟩
+  · rw [fisherErrLe_iff_ratioLe hτ (fisherForm_nonneg _) (fisherForm_nonneg _)
+      (fisherForm_zero _) (fisherForm_zero _)]
+    intro x
+    rw [regForm_smul_id, regForm_smul_id, Real.sq_sqrt hA0, Real.sq_sqrt hB0.le]
+    have hx2 : 0 ≤ x ^ 2 := sq_nonneg x
+    have e : x ^ 2 / τ ^ 2 = 1 / τ ^ 2 * x ^ 2 := by ring
+    rw [e]
+    have k1 : B / c + 2 * (1 / τ ^ 2) + 1 / τ ^ 2 ≤ Real.exp (2 * t) * (B + 1 / τ ^ 2) := by
+      have h3 : Real.exp (2 * t) * (B + 1 / τ ^ 2) =
+          B / c + (Real.exp (2 * t) - 1 / c) * B + Real.exp (2 * t) * (1 / τ ^ 2) := by ring
+      have h4 : 1 / τ ^ 2 ≤ Real.exp (2 * t) * (1 / τ ^ 2) := by nlinarith
+      rw [h3, hB]
+      linarith
+    have k2 : B + 1 / τ ^ 2 ≤ Real.exp (2 * t) * (B / c + 2 * (1 / τ ^ 2) + 1 / τ ^ 2) := by
+      nlinarith
+    constructor
+    · nlinarith
+    · nlinarith
+  · rw [fisherForm_smul_id, fisherForm_smul_id, Real.sq_sqrt hA0, Real.sq_sqrt hB0.le]
+    simp only [norm_one, one_pow, mul_one]
+    linarith
+
+/-- **T2b (remark: the bound `½ ln 2` is attained by a pair that is not flagged).** Let
+`τ > 0` and `c > 0`. The one-dimensional pair `Jb = 0` (an exact null of the box) and
+`Je = 1/τ` (emulator `σ_emu = σ_f = τ`, the largest emulator information the rule allows on
+an exact null) is neither INVENTED nor LOST, and its Fisher error is exactly `½ ln 2`:
+`E_F ≤ t` holds if and only if `½ ln 2 ≤ t`.
+
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." -/
+theorem exists_not_flagged_fisherErr_half_log_two {c τ : ℝ} (hτ : 0 < τ) (hc : 0 < c) :
+    ∃ Je Jb : ℝ →L[ℝ] ℝ,
+      ¬ Invented c τ (fisherForm Je) (fisherForm Jb) ∧
+        ¬ Lost c τ (fisherForm Je) (fisherForm Jb) ∧
+          ∀ t : ℝ, (FisherErrLe τ (fisherForm Je) (fisherForm Jb) t ↔
+            1 / 2 * Real.log 2 ≤ t) := by
+  have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have h0 : ∀ x : ℝ, fisherForm (0 : ℝ →L[ℝ] ℝ) x = 0 := fun x => by simp [fisherForm]
+  have hr : ∀ x : ℝ, x ≠ 0 →
+      regForm τ (fisherForm ((1 / τ) • ContinuousLinearMap.id ℝ ℝ)) x /
+        regForm τ (fisherForm (0 : ℝ →L[ℝ] ℝ)) x = 2 := by
+    intro x hx
+    have hx2 : 0 < x ^ 2 := by positivity
+    rw [regForm_smul_id]
+    simp only [regForm, h0, zero_add, Real.norm_eq_abs, sq_abs]
+    field_simp
+    ring
+  refine ⟨(1 / τ) • ContinuousLinearMap.id ℝ ℝ, 0, ?_, ?_,
+    fun t => ⟨fun h => ?_, fun h x hx => ?_⟩⟩
+  · rw [not_invented_iff]
+    intro x
+    rw [fisherForm_smul_id, h0]
+    simp only [Real.norm_eq_abs, sq_abs]
+    have : (1 / τ) ^ 2 * x ^ 2 = x ^ 2 / τ ^ 2 := by ring
+    rw [this]
+    simp
+  · rw [not_lost_iff]
+    intro x
+    rw [h0]
+    have : 0 ≤ fisherForm ((1 / τ) • ContinuousLinearMap.id ℝ ℝ) x / c :=
+      div_nonneg (fisherForm_nonneg _ _) hc.le
+    positivity
+  · have h1 := h 1 one_ne_zero
+    rw [hr 1 one_ne_zero] at h1
+    exact (le_abs_self _).trans h1
+  · rw [hr x hx, abs_of_pos (by positivity)]
+    exact h
 
 /-- `(1/c − 1)/√(1/c) = (1 − c)/√c` for `c > 0`: the budget of T2b at the factor `κ = 1/c`. -/
 theorem inv_sub_one_div_sqrt_inv {c : ℝ} (hc : 0 < c) :
@@ -772,15 +939,10 @@ F_box ⋠ F_emu/0.64 + I/τ². The mirror image." -/
 theorem not_flagged_via_fisherErr {c τ δ : ℝ} (hτ : 0 < τ) (hc : 1 / 2 ≤ c)
     {J E : V →L[ℝ] W} (hE : ‖E‖ ≤ δ) (hx : δ * τ ≤ (1 - c) / Real.sqrt c) :
     ¬ Invented c τ (fisherForm (J + E)) (fisherForm J) ∧
-      ¬ Lost c τ (fisherForm (J + E)) (fisherForm J) := by
-  have hc0 : 0 < c := by linarith
-  refine not_flagged_of_fisherErrLe hτ hc0 (fisherForm_nonneg _) (fisherForm_nonneg _)
-    (fisherForm_zero _) (fisherForm_zero _) le_rfl ?_ (fisherErrLe_half_log_inv hτ hc0 hE hx)
-  have h1 : 1 / c ≤ 2 := by
-    rw [div_le_iff₀ hc0]
-    linarith
-  have h2 : Real.log (1 / c) ≤ Real.log 2 := Real.log_le_log (by positivity) h1
-  linarith
+      ¬ Lost c τ (fisherForm (J + E)) (fisherForm J) :=
+  not_flagged_of_fisherErrLe_half_log_inv hτ hc (fisherForm_nonneg _) (fisherForm_nonneg _)
+    (fisherForm_zero _) (fisherForm_zero _)
+    (fisherErrLe_half_log_inv hτ (by linarith) hE hx)
 
 /-! ## 6. The pre-registered instances: `τ = τPre = ln 1.5`, `c = cPre = 0.64` -/
 
@@ -822,6 +984,20 @@ theorem arsinh_nine_fortieths : Real.arsinh (9 / 40) = Real.log (5 / 4) := by
     exact Real.sqrt_sq (by norm_num)
   rw [Real.arsinh, h]
   norm_num
+
+/-- **T2b (two-sided bound, pre-registered instance).** With `τ = ln 1.5` and the factor
+`κ = 1/0.64`: if `‖E‖ ≤ δ` and `δ·ln 1.5 ≤ 9/20`, then
+`F_emu + I/τ² ⪯ (F_box + I/τ²)/0.64` and `F_box + I/τ² ⪯ (F_emu + I/τ²)/0.64`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)." and "Thresholds: σ_f = τ = ln 1.5; structural
+factor 0.64". -/
+theorem ratioLe_pre {δ : ℝ} {J E : V →L[ℝ] W} (hE : ‖E‖ ≤ δ) (hx : δ * τPre ≤ 9 / 20) :
+    RatioLe τPre (1 / cPre) (fisherForm (J + E)) (fisherForm J) := by
+  refine ratioLe_of_opNorm_le τPre_pos hE ?_ ?_
+  · norm_num [cPre]
+  · rw [inv_sub_one_div_sqrt_inv cPre_pos, one_sub_cPre_div_sqrt_cPre]
+    exact hx
 
 /-- **T2b (pre-registered instance).** With `τ = ln 1.5`: if `‖E‖ ≤ δ` and
 `δ·ln 1.5 ≤ 9/20` then `E_F ≤ ln(5/4) = ½ ln(1/0.64)`.
@@ -880,5 +1056,42 @@ example (d m : ℕ) (J E : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace �
     not_flagged_via_fisherErr_pre hE (by rw [one_mul]; exact τPre_le)⟩
 
 end RemarksMaps
+
+section RemarksPre
+
+variable {V : Type*} [NormedAddCommGroup V]
+
+/-- **T2b (remark, pre-registered instance of the sandwich).** With `τ = ln 1.5` and
+`c = 0.64`, for nonnegative forms vanishing at `0`:
+`E_F ≤ ln(5/4)` implies neither INVENTED nor LOST, which implies `E_F ≤ ½ ln 2`.
+
+Pre-registration: "INVENTED if F_emu ⋠ F_box/0.64 + I/τ². [...] LOST if
+F_box ⋠ F_emu/0.64 + I/τ². The mirror image." -/
+theorem sandwich_pre {qe qb : V → ℝ} (hqe : ∀ v, 0 ≤ qe v) (hqb : ∀ v, 0 ≤ qb v)
+    (hqe0 : qe 0 = 0) (hqb0 : qb 0 = 0) :
+    (FisherErrLe τPre qe qb (Real.log (5 / 4)) →
+        ¬ Invented cPre τPre qe qb ∧ ¬ Lost cPre τPre qe qb) ∧
+      (¬ Invented cPre τPre qe qb ∧ ¬ Lost cPre τPre qe qb →
+        FisherErrLe τPre qe qb (1 / 2 * Real.log 2)) := by
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · rw [← half_log_inv_cPre] at h
+    exact not_flagged_of_fisherErrLe_half_log_inv τPre_pos half_le_cPre hqe hqb hqe0 hqb0 h
+  · exact fisherErrLe_of_not_flagged τPre_pos half_le_cPre hqe hqb hqe0 hqb0 h.1 h.2
+
+/-- Non-vacuity of the two tightness remarks at the pre-registered constants: some
+one-dimensional pair with `E_F ≤ ln(5/4) + 1/100` is INVENTED, and some pair that is not
+flagged has Fisher error exactly `½ ln 2`. -/
+example :
+    (∃ Je Jb : ℝ →L[ℝ] ℝ, FisherErrLe τPre (fisherForm Je) (fisherForm Jb)
+        (Real.log (5 / 4) + 1 / 100) ∧ Invented cPre τPre (fisherForm Je) (fisherForm Jb)) ∧
+      (∃ Je Jb : ℝ →L[ℝ] ℝ, ¬ Invented cPre τPre (fisherForm Je) (fisherForm Jb) ∧
+        ¬ Lost cPre τPre (fisherForm Je) (fisherForm Jb) ∧
+          ∀ t : ℝ, (FisherErrLe τPre (fisherForm Je) (fisherForm Jb) t ↔
+            1 / 2 * Real.log 2 ≤ t)) :=
+  ⟨exists_invented_of_half_log_inv_lt τPre_pos cPre_pos cPre_lt_one.le
+      (by rw [half_log_inv_cPre]; linarith),
+    exists_not_flagged_fisherErr_half_log_two τPre_pos cPre_pos⟩
+
+end RemarksPre
 
 end EmuGates.FisherError
