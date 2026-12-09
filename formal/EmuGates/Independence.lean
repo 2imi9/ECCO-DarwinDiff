@@ -35,9 +35,10 @@ How the pre-registered words are read here.
 * P3 passes iff
   `¬ Invented c τ (fisherForm Je) (fisherForm J) ∧ ¬ Lost c τ (fisherForm Je) (fisherForm J)`,
   where `Je` and `J` are the Fréchet derivatives of the emulator and box residuals at `û_emu`.
-* An optimum is a global minimiser of the corresponding `χ²` (`chiSq`). Every optimum exhibited
-  in the headline theorems lies strictly inside the parameter box, so no coordinate is at a
-  bound and the "subspace of coordinates not at a bound" is the whole space.
+* An optimum is a global minimiser of the corresponding `χ²` (`chiSq`). In the existential
+  theorems (`p3_not_imp_p1`, `p1_not_imp_p3` and their instances) every optimum lies strictly
+  inside the parameter box, so no coordinate is at a bound and the "subspace of coordinates
+  not at a bound" is the whole space. The explicit-pair theorems state the full-space rule.
 
 Scope. These are statements about the gate design. They say nothing about whether any real
 emulator passes or fails either criterion.
@@ -201,8 +202,8 @@ theorem rEmu1_min_unique {k : ℝ} (hk : k ≠ 0) {a u : ℝ}
 theorem p1Excess_rBox1 (k a : ℝ) : p1Excess (rBox1 k) a 0 = k ^ 2 * a ^ 2 := by
   simp [p1Excess, chiSq_rBox1]
 
-/-- In example (i) with `k > 0`, P1 fails exactly when `|a| > 1/(2k)`: the condition of the
-claim is sharp. -/
+/-- In example (i) with `k > 0`, P1 fails exactly when `|a| > 1/(2k)`: the condition
+`|a| > 1/(2k)` of `p3_pass_p1_fail` is sharp. -/
 theorem p1_fail_iff {k : ℝ} (hk : 0 < k) (a : ℝ) :
     1 / 4 < p1Excess (rBox1 k) a 0 ↔ 1 / (2 * k) < |a| := by
   rw [p1Excess_rBox1, div_lt_iff₀ (by positivity : (0 : ℝ) < 2 * k)]
@@ -296,7 +297,7 @@ example : |(1 / 4 : ℝ)| < τPre := by
   linarith [one_third_lt_τPre]
 
 -- The hypotheses are also met on the edge of the parameter box, `a = τ`, `k = 1/τ`. There the
--- only coordinate is at a bound, so the pre-registered P3 has an empty free subspace; the
+-- only coordinate is at a bound, so the free subspace of the pre-registered P3 is trivial; the
 -- theorem shows that the full-space rule raises no flag either.
 example {τ : ℝ} (hτ : 0 < τ) :=
   p3_pass_p1_fail (c := cPre) (τ := τ) (k := 1 / τ) (a := τ) cPre_pos cPre_lt_one.le
@@ -417,9 +418,11 @@ end OneDim
 section TwoDim
 
 /-- `ℝ²` with the Euclidean norm. Coordinates are `u 0` (written `u₁` in the comments) and
-`u 1` (written `u₂`); `e₂` in the comments is the second basis vector
-`EuclideanSpace.single 1 1`. -/
+`u 1` (written `u₂`). -/
 abbrev E2 : Type := EuclideanSpace ℝ (Fin 2)
+
+/-- The second basis vector `e₂ = (0, 1)` of `ℝ²`. -/
+local notation "e₂" => (EuclideanSpace.single (1 : Fin 2) (1 : ℝ) : E2)
 
 /-- Box residual of example (ii): `r (u₁, u₂) = (k·u₁, 0)`. The direction `u₂` is an exact
 null of the box (`rBox2_eq_of_fst_eq`). -/
@@ -560,43 +563,54 @@ theorem norm_rEmu2_sub_rBox2_le (k M : ℝ) {η : ℝ} (hη : 0 ≤ η) (u : E2)
   exact le_of_sq_le_sq (h1 ▸ h2) hη
 
 /-- First coordinate of the second basis vector `e₂`. -/
-theorem single_one_zero : (EuclideanSpace.single (1 : Fin 2) (1 : ℝ) : E2) 0 = 0 := by
+theorem e2_zero : e₂ 0 = 0 := by
   simp
 
 /-- Second coordinate of the second basis vector `e₂`. -/
-theorem single_one_one : (EuclideanSpace.single (1 : Fin 2) (1 : ℝ) : E2) 1 = 1 := by
+theorem e2_one : e₂ 1 = 1 := by
   simp
 
 /-- The second basis vector `e₂` is a unit vector. -/
-theorem norm_e2 : ‖(EuclideanSpace.single (1 : Fin 2) (1 : ℝ) : E2)‖ = 1 := by
+theorem norm_e2 : ‖e₂‖ = 1 := by
   simp
 
 /-- Along `e₂` the form `diag(k², m²)` holds information `m²`. In particular the box form
-`diag(k², 0)` holds none there (`σ_box` infinite along `e₂`), and the emulator's conditional
-`σ` along `e₂` is `1/|M|`. -/
-theorem fisherForm_jac2_e2 (k m : ℝ) :
-    fisherForm (jac2 k m) (EuclideanSpace.single (1 : Fin 2) (1 : ℝ)) = m ^ 2 := by
-  rw [fisherForm_jac2, single_one_zero, single_one_one]
+`diag(k², 0)` holds none there (`σ_box` infinite along `e₂`), and for the emulator form
+`diag(k², M²)` the conditional `σ` along `e₂` is `1/|M|`. -/
+theorem fisherForm_jac2_e2 (k m : ℝ) : fisherForm (jac2 k m) e₂ = m ^ 2 := by
+  rw [fisherForm_jac2, e2_zero, e2_one]
   ring
 
-/-- The emulator form `diag(k², m²)` is INVENTED against the box form `diag(k², 0)` as soon as
-`|m| > 1/τ`. The witness is the second basis vector `e₂`: there the emulator holds information
-`m²`, the box holds none, and the allowance is `1/τ²`.
+/-- The Fisher form of `diag(k, m)` depends on `m` only through `m²`. -/
+theorem fisherForm_jac2_congr (k : ℝ) {m m' : ℝ} (h : m ^ 2 = m' ^ 2) :
+    fisherForm (jac2 k m) = fisherForm (jac2 k m') := by
+  funext x
+  rw [fisherForm_jac2, fisherForm_jac2, h]
+
+/-- The INVENTED inequality for the emulator form `diag(k², m²)` against the box form
+`diag(k², 0)` holds at the second basis vector `e₂` as soon as `|m| > 1/τ`: there the emulator
+holds information `m²`, the box holds none, and the allowance is `1/τ²`.
 
 The hypothesis `0 < c` is not used by the proof (the box form vanishes at `e₂`); it only
 excludes `c = 0`, where `qb x / c` would be evaluated by the convention `x / 0 = 0`. -/
-theorem invented_jac2 {c τ : ℝ} (_hc : 0 < c) (hτ : 0 < τ) {m : ℝ} (hm : 1 / τ < |m|) (k : ℝ) :
-    Invented c τ (fisherForm (jac2 k m)) (fisherForm (jac2 k 0)) := by
+theorem invented_jac2_at_e2 {c τ : ℝ} (_hc : 0 < c) (hτ : 0 < τ) {m : ℝ} (hm : 1 / τ < |m|)
+    (k : ℝ) :
+    fisherForm (jac2 k m) e₂ > fisherForm (jac2 k 0) e₂ / c + ‖e₂‖ ^ 2 / τ ^ 2 := by
   have h0 : 0 < 1 / τ := by positivity
   have h1 : (1 / τ) ^ 2 < m ^ 2 := by
     rw [← sq_abs m]
     exact pow_lt_pow_left₀ hm h0.le two_ne_zero
-  refine ⟨EuclideanSpace.single 1 1, ?_⟩
   rw [fisherForm_jac2_e2, fisherForm_jac2_e2, norm_e2]
   have h2 : (0 : ℝ) ^ 2 / c + 1 ^ 2 / τ ^ 2 = (1 / τ) ^ 2 := by
     ring
   rw [h2]
   exact h1
+
+/-- The emulator form `diag(k², m²)` is INVENTED against the box form `diag(k², 0)` as soon as
+`|m| > 1/τ`, with witness `e₂` (`invented_jac2_at_e2`). For the role of `0 < c` see there. -/
+theorem invented_jac2 {c τ : ℝ} (hc : 0 < c) (hτ : 0 < τ) {m : ℝ} (hm : 1 / τ < |m|) (k : ℝ) :
+    Invented c τ (fisherForm (jac2 k m)) (fisherForm (jac2 k 0)) :=
+  ⟨e₂, invented_jac2_at_e2 hc hτ hm k⟩
 
 /-- Sharpness: for `0 < c ≤ 1` and `τ > 0`, the emulator form `diag(k², m²)` is INVENTED
 against the box form `diag(k², 0)` exactly when `|m| > 1/τ`, i.e. exactly when the emulator's
@@ -645,7 +659,8 @@ emulator `r̃ (u₁,u₂) = (k·u₁, η·sin (M·u₂/η))` on Euclidean `ℝ²
 
 The direction `u₂` is an exact null of the box, so the box optimum is not unique, and the
 emulator misfit has further global minimisers as well; `p1_pass_p3_fail_every_optimum` shows
-that the conclusions hold for every choice of the two optima. `invented_jac2_iff` shows that
+that P1 passes and the emulator is INVENTED for every choice of the two optima (see there for
+the reading at an optimum on the edge of the parameter box). `invented_jac2_iff` shows that
 the condition `M > 1/τ` is sharp, and `not_lost_jac2` that the pair is never LOST.
 
 Changed vs target: the hypothesis `0 < c` is added. The proof does not use it; it only
@@ -747,41 +762,49 @@ example := p1_not_imp_p3_pre (η := 1 / 1000) (by norm_num)
 
 /-- **T5(ii), every choice of optima.** In example (ii) the optima are not unique (the box has
 an exact null direction, and the ripple has many zeros). This theorem shows that the choice
-does not matter. Let `η ≠ 0`, `τ > 0`, `|M| > 1/τ`, `c > 0`, let `uBox` be ANY global minimiser
-of the box misfit and `uEmu` ANY global minimiser of the emulator misfit. Then
+does not matter. Let `η ≠ 0`, `τ > 0`, `|M| > 1/τ`, `c > 0`. Let `uBox` be ANY point that does
+at least as well on the box misfit as every point of the parameter box `|u_j| ≤ τ`, and
+`uEmu` ANY point that does at least as well on the emulator misfit as every point of the
+parameter box. This covers every minimiser over the parameter box and every global minimiser.
+Then
 
 * the P1 excess `χ²_box(uEmu) − χ²_box(uBox)` is exactly `0`: P1 passes;
-* at `uEmu` the box Jacobian is `diag(k, 0)`, the emulator Jacobian is
-  `diag(k, M·cos (M·uEmu₂/η))`, and the emulator is INVENTED against the box.
+* at `uEmu` the box Jacobian is `diag(k, 0)` and the emulator Jacobian is
+  `diag(k, M·cos (M·uEmu₂/η))`, whose Fisher form is the same as at `0`, namely that of
+  `diag(k, M)`;
+* the emulator is INVENTED against the box at `uEmu`.
 
 The INVENTED statement is the full-space rule, which is the pre-registered P3 whenever no
-coordinate of `uEmu` is at a bound. Its witness is the direction `e₂` (`invented_jac2`), so
-the flag is also raised on the pre-registered free subspace whenever the coordinate `u₂` of
-`uEmu` is not at a bound; an optimum with `u₂` exactly at a bound is NOT covered by that
-reading. Since the minimum value `0` of both misfits is attained at `0`, inside the parameter
-box, the minimisers over the parameter box are exactly the global minimisers that lie in it,
-so they are covered.
+coordinate of `uEmu` is at a bound. Its witness is the direction `e₂` (`invented_jac2_at_e2`
+applied to the form `diag(k, M)`), so the flag is also raised on the pre-registered free
+subspace whenever the coordinate `u₂` of `uEmu` is not at a bound. An optimum with `u₂`
+exactly at a bound is NOT covered by that reading: there the pre-registered P3 drops `e₂` from
+the free subspace.
 
 Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25." and
 "P3, same structure at û_emu: neither INVENTED nor LOST". -/
 theorem p1_pass_p3_fail_every_optimum {c τ k η M : ℝ} (hc : 0 < c) (hτ : 0 < τ) (hη : η ≠ 0)
     (hM : 1 / τ < |M|) {uBox uEmu : E2}
-    (hBox : ∀ u, chiSq (rBox2 k) uBox ≤ chiSq (rBox2 k) u)
-    (hEmu : ∀ u, chiSq (rEmu2 k η M) uEmu ≤ chiSq (rEmu2 k η M) u) :
+    (hBox : ∀ u : E2, (∀ i, |u i| ≤ τ) → chiSq (rBox2 k) uBox ≤ chiSq (rBox2 k) u)
+    (hEmu : ∀ u : E2, (∀ i, |u i| ≤ τ) →
+      chiSq (rEmu2 k η M) uEmu ≤ chiSq (rEmu2 k η M) u) :
     -- P1 passes: the excess is `0`
     p1Excess (rBox2 k) uEmu uBox = 0 ∧
     -- the Jacobians of the box and of the emulator at `uEmu`
     HasFDerivAt (rBox2 k) (jac2 k 0) uEmu ∧
     HasFDerivAt (rEmu2 k η M) (jac2 k (M * Real.cos (M * uEmu 1 / η))) uEmu ∧
+    -- the emulator's Fisher form at `uEmu` is the same as at `0`
+    fisherForm (jac2 k (M * Real.cos (M * uEmu 1 / η))) = fisherForm (jac2 k M) ∧
     -- P3 fails: INVENTED
     Invented c τ (fisherForm (jac2 k (M * Real.cos (M * uEmu 1 / η))))
       (fisherForm (jac2 k 0)) := by
+  have h0in : ∀ i, |(0 : E2) i| ≤ τ := fun i => by simpa using hτ.le
   have hB0 : chiSq (rBox2 k) uBox = 0 := by
-    have h := hBox 0
+    have h := hBox 0 h0in
     rw [chiSq_eq_zero_iff.mpr (rBox2_zero k)] at h
     exact le_antisymm h (chiSq_nonneg _ _)
   have hE0 : chiSq (rEmu2 k η M) uEmu = 0 := by
-    have h := hEmu 0
+    have h := hEmu 0 h0in
     rw [chiSq_eq_zero_iff.mpr (rEmu2_zero k η M)] at h
     exact le_antisymm h (chiSq_nonneg _ _)
   rw [chiSq_rEmu2] at hE0
@@ -796,15 +819,12 @@ theorem p1_pass_p3_fail_every_optimum {c τ k η M : ℝ} (hc : 0 < c) (hτ : 0 
   have hcos : Real.cos (M * uEmu 1 / η) ^ 2 = 1 := by
     have h := Real.sin_sq_add_cos_sq (M * uEmu 1 / η)
     linarith
-  have habs : |M * Real.cos (M * uEmu 1 / η)| = |M| := by
-    have h1 : |Real.cos (M * uEmu 1 / η)| = 1 := by
-      have h2 : |Real.cos (M * uEmu 1 / η)| ^ 2 = 1 ^ 2 := by
-        rw [sq_abs, hcos]
-        norm_num
-      exact (sq_eq_sq₀ (abs_nonneg _) zero_le_one).mp h2
-    rw [abs_mul, h1, mul_one]
+  have hsq : (M * Real.cos (M * uEmu 1 / η)) ^ 2 = M ^ 2 := by
+    rw [mul_pow, hcos, mul_one]
+  have habs : |M * Real.cos (M * uEmu 1 / η)| = |M| :=
+    (sq_eq_sq_iff_abs_eq_abs _ _).mp hsq
   refine ⟨?_, hasFDerivAt_rBox2 k uEmu, hasFDerivAt_rEmu2 k M hη uEmu,
-    invented_jac2 hc hτ (habs ▸ hM) k⟩
+    fisherForm_jac2_congr k hsq, invented_jac2 hc hτ (habs ▸ hM) k⟩
   rw [p1Excess, chiSq_rBox2, hk0, hB0, sub_zero]
 
 -- Non-vacuity of `p1_pass_p3_fail_every_optimum`: the two optima at `0`, with the
@@ -815,7 +835,7 @@ example :=
     (by
       rw [div_lt_iff₀ τPre_pos, abs_neg, abs_of_pos (by norm_num : (0 : ℝ) < 3)]
       linarith [one_third_lt_τPre])
-    (rBox2_min 1) (rEmu2_min 1 (1 / 100) (-3))
+    (fun u _ => rBox2_min 1 u) (fun u _ => rEmu2_min 1 (1 / 100) (-3) u)
 
 end TwoDim
 
