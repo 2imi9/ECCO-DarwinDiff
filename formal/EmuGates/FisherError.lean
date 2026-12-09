@@ -20,16 +20,19 @@ What this file proves (general `τ > 0`; the pre-registered instances `τ = τPr
   that `x ≤ (κ − 1)/√κ`, for all `v`
   `‖(J+E)v‖² + ‖v‖²/τ² ≤ κ·(‖Jv‖² + ‖v‖²/τ²)`, and the mirror inequality.
 * `fisherErrLe_arsinh` — **T2b, closed form**: `E_F ≤ arsinh(δ·τ/2)`.
-* `le_div_sqrt_iff_arsinh_le`, `ratioLe_forall_iff_fisherErrLe` — **T2b, "equivalently"**: the
-  condition `x ≤ (κ − 1)/√κ` is the condition `arsinh(x/2) ≤ ½ ln κ`, and the family of ratio
-  bounds is the same statement as the single bound `E_F ≤ arsinh(x/2)`.
-* `sharp`, `sharp_one_dim`, `exists_fisherErrLe_iff`, `exists_ratioLe_iff`,
-  `isLeast_uniform_bound` — **T2b, sharpness**: for every `δ ≥ 0` there is a pair `(J, E)` with
-  `‖E‖ = δ` whose Fisher error is exactly `arsinh(δ·τ/2)`; this holds between any two
-  nontrivial real normed spaces, in particular in one dimension. So the closed form is exact.
+* `le_div_sqrt_iff_arsinh_le_of_one_le` (and `le_div_sqrt_iff_arsinh_le` for all `κ > 0`),
+  `ratioLe_forall_iff_fisherErrLe` — **T2b, "equivalently"**: the condition `x ≤ (κ − 1)/√κ` is
+  the condition `arsinh(x/2) ≤ ½ ln κ`, and the family of ratio bounds is the same statement as
+  the single bound `E_F ≤ arsinh(x/2)`.
+* `sharp_one_dim`, `sharp_one_dim_explicit_of_pos`, `sharp`, `exists_fisherErrLe_iff`,
+  `exists_ratioLe_iff`, `isLeast_uniform_bound`, `isLeast_uniform_bound_euclidean` —
+  **T2b, sharpness**: for every `δ ≥ 0` there is a pair `(J, E)` with `‖E‖ = δ` whose Fisher
+  error is exactly `arsinh(δ·τ/2)`; this holds between any two nontrivial real normed spaces,
+  in particular in one dimension (`E = δ`, `J = δ/(κ − 1)`). So the closed form is exact.
 * Remarks (section 5): how the reported `E_F` relates to the INVENTED / LOST rule, and the
   comparison of the Jacobian-error budget obtained through `E_F`, `δτ ≤ (1 − c)/√c`, with the
   budget `δτ ≤ √(1 − c)` of the direct certificate (`9/20` versus `3/5` at `c = 0.64`).
+  These go beyond the T2b target and gate nothing.
 
 What this file does not prove: that the maximum over generalised eigenvalues equals the
 supremum over Rayleigh quotients (Courant–Fischer; `EmuGates.Basic` takes the Rayleigh form
@@ -118,12 +121,22 @@ bound with `κ = exp(2t)`).
 Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
 eigenvalues of (F_emu + I/τ², F_box + I/τ²)."
 
-Changed vs target: none in substance; the target states it for `1 ≤ κ`, here the weaker
-hypothesis `0 < κ` suffices. -/
+Changed vs target: none in substance; the target states it for `1 ≤ κ` (that literal form is
+`le_div_sqrt_iff_arsinh_le_of_one_le` below), here the weaker hypothesis `0 < κ` suffices. -/
 theorem le_div_sqrt_iff_arsinh_le {x κ : ℝ} (hκ : 0 < κ) :
     x ≤ (κ - 1) / Real.sqrt κ ↔ Real.arsinh (x / 2) ≤ 1 / 2 * Real.log κ := by
   rw [← Real.arsinh_sinh (1 / 2 * Real.log κ), Real.arsinh_le_arsinh, sinh_half_log hκ]
   constructor <;> intro h <;> linarith
+
+/-- **T2b (equivalence of the two conditions, with the hypothesis of the target).** For
+`κ ≥ 1` and every real `x`: `x ≤ (κ − 1)/√κ` if and only if `arsinh(x/2) ≤ ½ ln κ`. This is
+the case `κ ≥ 1` of `le_div_sqrt_iff_arsinh_le`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
+theorem le_div_sqrt_iff_arsinh_le_of_one_le {x κ : ℝ} (hκ : 1 ≤ κ) :
+    x ≤ (κ - 1) / Real.sqrt κ ↔ Real.arsinh (x / 2) ≤ 1 / 2 * Real.log κ :=
+  le_div_sqrt_iff_arsinh_le (lt_of_lt_of_le one_pos hκ)
 
 /-- The closed-form value is where the condition of T2b holds with equality: for
 `κ = exp(2·arsinh(x/2))` one has `(κ − 1)/√κ = x` (this is `2 sinh(arsinh(x/2)) = x`). -/
@@ -143,7 +156,7 @@ theorem sqrt_four : Real.sqrt 4 = 2 := by
 /-- Non-vacuity of the equivalence: `x = 3/2`, `κ = 4` satisfies both sides
 (`(4 − 1)/√4 = 3/2`). -/
 example : Real.arsinh ((3 / 2 : ℝ) / 2) ≤ 1 / 2 * Real.log 4 :=
-  (le_div_sqrt_iff_arsinh_le (by norm_num)).mp (by rw [sqrt_four]; norm_num)
+  (le_div_sqrt_iff_arsinh_le_of_one_le (by norm_num)).mp (by rw [sqrt_four]; norm_num)
 
 /-- ... and `x = 2`, `κ = 4` violates both sides, so neither side is trivially true. -/
 example : ¬ Real.arsinh ((2 : ℝ) / 2) ≤ 1 / 2 * Real.log 4 := fun h => by
@@ -263,6 +276,12 @@ example (d m : ℕ) (J E : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace �
     FisherErrLe τPre (fisherForm (J + E)) (fisherForm J) (Real.arsinh (‖E‖ * τPre / 2)) :=
   fisherErrLe_arsinh τPre_pos le_rfl
 
+/-- Non-vacuity of the two-Jacobian form: any emulator and box Jacobians `ℝ^d → ℝ^m`, with the
+pre-registered `τ = ln 1.5`. -/
+example (d m : ℕ) (Je Jb : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin m)) :
+    FisherErrLe τPre (fisherForm Je) (fisherForm Jb) (Real.arsinh (‖Je - Jb‖ * τPre / 2)) :=
+  fisherErrLe_arsinh_norm_sub τPre_pos Je Jb
+
 /-- **T2b (closed form on a subspace).** The bound survives restriction to any subspace `S`
 of parameter space, for instance the coordinates not at a bound: for the restricted Jacobians
 `J|_S`, `(J+E)|_S` (whose Fisher matrices are the compressions of `F_box`, `F_emu` to `S`) and
@@ -287,6 +306,14 @@ it is `‖J s‖² + ‖s‖²/τ²`. -/
 example (τ : ℝ) (J : V →L[ℝ] W) (S : Submodule ℝ V) (s : S) :
     regForm τ (fisherForm (J.comp S.subtypeL)) s = ‖J (s : V)‖ ^ 2 + ‖(s : V)‖ ^ 2 / τ ^ 2 :=
   rfl
+
+/-- Non-vacuity of the subspace version: every pair of Jacobians `ℝ^d → ℝ^m` and every
+subspace `S` of `ℝ^d`, with `δ = ‖E‖` and the pre-registered `τ = ln 1.5`. -/
+example (d m : ℕ) (J E : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin m))
+    (S : Submodule ℝ (EuclideanSpace ℝ (Fin d))) :
+    FisherErrLe τPre (fisherForm ((J + E).comp S.subtypeL)) (fisherForm (J.comp S.subtypeL))
+      (Real.arsinh (‖E‖ * τPre / 2)) :=
+  fisherErrLe_arsinh_restrict τPre_pos le_rfl S
 
 end Maps
 
@@ -336,6 +363,24 @@ theorem ratioLe_forall_iff_fisherErrLe {τ x : ℝ} (hτ : 0 < τ) (hx : 0 ≤ x
       rw [show 2 * (1 / 2 * Real.log κ) = Real.log κ by ring]
       exact Real.exp_log hκ0
     rwa [e] at h'
+
+/-- The hypothesis `x ≥ 0` of `ratioLe_forall_iff_fisherErrLe` cannot be dropped: for
+`x = -1`, `τ = 1` and `qe = qb = 0` on `ℝ`, every two-sided bound with `κ ≥ 1` holds, but
+`E_F ≤ arsinh(-1/2)` fails because the right-hand side is negative. -/
+example :
+    (∀ κ : ℝ, 1 ≤ κ → (-1 : ℝ) ≤ (κ - 1) / Real.sqrt κ →
+        RatioLe 1 κ (fun _ : ℝ => (0 : ℝ)) (fun _ : ℝ => (0 : ℝ))) ∧
+      ¬ FisherErrLe 1 (fun _ : ℝ => (0 : ℝ)) (fun _ : ℝ => (0 : ℝ))
+        (Real.arsinh ((-1 : ℝ) / 2)) := by
+  constructor
+  · intro κ hκ _ v
+    simp only [regForm]
+    have hn : 0 ≤ ‖v‖ ^ 2 / (1 : ℝ) ^ 2 := by positivity
+    constructor <;> nlinarith
+  · intro h
+    have h1 := h 1 one_ne_zero
+    have hneg : Real.arsinh ((-1 : ℝ) / 2) < 0 := Real.arsinh_neg_iff.mpr (by norm_num)
+    exact absurd ((abs_nonneg _).trans h1) (not_le.mpr hneg)
 
 end Forms
 
@@ -467,7 +512,10 @@ theorem regForm_extremal {τ : ℝ} (hτ : 0 < τ) (δ : ℝ) (P : V →L[ℝ] W
 
 /-- **T2b (sharpness: the Fisher error of the extremal pair).** In the situation of
 `regForm_extremal` with `v ≠ 0`: `½ ln` of the generalised Rayleigh quotient at `v` is exactly
-`arsinh(δ·τ/2)`. -/
+`arsinh(δ·τ/2)`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
 theorem half_log_ratio_extremal {τ : ℝ} (hτ : 0 < τ) (δ : ℝ) (P : V →L[ℝ] W) {v : V}
     (hv0 : v ≠ 0) (hv : ‖P v‖ = ‖v‖) :
     1 / 2 * Real.log
@@ -526,8 +574,9 @@ theorem sharp [Nontrivial V] [Nontrivial W] {τ δ : ℝ} (hτ : 0 < τ) (hδ : 
 
 /-- **T2b (sharpness in one dimension, explicit).** On `ℝ`, for `τ > 0` and `δ ≥ 0`, take the
 Jacobian error `E = δ` and the box Jacobian `J = e^{-t₀}/τ` with `t₀ = arsinh(δτ/2)` (for
-`δ > 0` this is `J = δ/(κ − 1)` with `κ = exp(2 t₀)`, see `extremal_box_eq`). Then `‖E‖ = δ`
-and `E_F ≤ t` fails for every `t < arsinh(δ·τ/2)`.
+`δ > 0` this is `J = δ/(κ − 1)` with `κ = exp(2 t₀)`, see `extremal_box_eq` and
+`sharp_one_dim_explicit_of_pos`). Then `‖E‖ = δ` and `E_F ≤ t` fails for every
+`t < arsinh(δ·τ/2)`.
 
 Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
 eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
@@ -542,6 +591,39 @@ theorem sharp_one_dim_explicit {τ δ : ℝ} (hτ : 0 < τ) (hδ : 0 ≤ δ) :
   refine ⟨?_, fun t ht =>
     not_fisherErrLe_extremal hτ δ (ContinuousLinearMap.id ℝ ℝ) (v := 1) one_ne_zero rfl ht⟩
   rw [norm_smul, ContinuousLinearMap.norm_id, mul_one, Real.norm_eq_abs, abs_of_nonneg hδ]
+
+/-- **T2b (sharpness in one dimension, the pair of the hand derivation).** On `ℝ`, for `τ > 0`
+and `δ > 0`, put `κ = exp(2·arsinh(δτ/2))` (then `κ > 1`, see `extremal_box_eq`) and take the
+Jacobian error `E = δ` and the box Jacobian `J = δ/(κ − 1)`. Then `‖E‖ = δ` and `E_F ≤ t` fails
+for every `t < arsinh(δ·τ/2)`. (For `δ = 0` the quotient `δ/(κ − 1)` would be `0/0`; that case
+is covered by `sharp_one_dim_explicit`.)
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
+theorem sharp_one_dim_explicit_of_pos {τ δ : ℝ} (hτ : 0 < τ) (hδ : 0 < δ) :
+    ‖δ • ContinuousLinearMap.id ℝ ℝ‖ = δ ∧
+      ∀ t : ℝ, t < Real.arsinh (δ * τ / 2) →
+        ¬ FisherErrLe τ
+          (fisherForm ((δ / (Real.exp (2 * Real.arsinh (δ * τ / 2)) - 1)) •
+              ContinuousLinearMap.id ℝ ℝ + δ • ContinuousLinearMap.id ℝ ℝ))
+          (fisherForm ((δ / (Real.exp (2 * Real.arsinh (δ * τ / 2)) - 1)) •
+              ContinuousLinearMap.id ℝ ℝ))
+          t := by
+  rw [(extremal_box_eq hτ hδ).2]
+  exact sharp_one_dim_explicit hτ hδ.le
+
+/-- For the pair of the hand derivation (`E = δ`, `J = δ/(κ − 1)`, `κ = exp(2·arsinh(δτ/2))`,
+`δ > 0`), the Rayleigh quotient at `v = 1` equals `κ`. -/
+example {τ δ : ℝ} (hτ : 0 < τ) (hδ : 0 < δ) :
+    regForm τ
+        (fisherForm ((δ / (Real.exp (2 * Real.arsinh (δ * τ / 2)) - 1)) •
+            ContinuousLinearMap.id ℝ ℝ + δ • ContinuousLinearMap.id ℝ ℝ)) 1 =
+      Real.exp (2 * Real.arsinh (δ * τ / 2)) *
+        regForm τ
+          (fisherForm ((δ / (Real.exp (2 * Real.arsinh (δ * τ / 2)) - 1)) •
+            ContinuousLinearMap.id ℝ ℝ)) 1 := by
+  rw [(extremal_box_eq hτ hδ).2]
+  exact regForm_extremal hτ δ _ rfl
 
 /-- **T2b (sharpness in one dimension).** For `τ > 0` and `δ ≥ 0` there are
 `J E : ℝ →L[ℝ] ℝ` with `‖E‖ = δ` such that `E_F ≤ t` fails for every `t < arsinh(δ·τ/2)`.
@@ -573,6 +655,19 @@ example {τ : ℝ} (hτ : 0 < τ) (δ : ℝ) :
 example : ∃ J E : ℝ →L[ℝ] ℝ, ‖E‖ = 1 ∧ ∀ t : ℝ, t < Real.arsinh (1 * τPre / 2) →
     ¬ FisherErrLe τPre (fisherForm (J + E)) (fisherForm J) t :=
   sharp_one_dim τPre_pos zero_le_one
+
+/-- Sharpness in one dimension with the hypotheses of the target (`0 < τ`, `0 < δ`). -/
+example {τ δ : ℝ} (hτ : 0 < τ) (hδ : 0 < δ) :
+    ∃ J E : ℝ →L[ℝ] ℝ, ‖E‖ = δ ∧ ∀ t : ℝ, t < Real.arsinh (δ * τ / 2) →
+      ¬ FisherErrLe τ (fisherForm (J + E)) (fisherForm J) t :=
+  sharp_one_dim hτ hδ.le
+
+/-- Non-vacuity of `sharp` beyond one dimension: Jacobians `ℝ² → ℝ³` (Euclidean norms),
+pre-registered `τ = ln 1.5`, `δ = 1`. -/
+example : ∃ J E : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 3), ‖E‖ = 1 ∧
+    ∀ t : ℝ, t < Real.arsinh (1 * τPre / 2) →
+      ¬ FisherErrLe τPre (fisherForm (J + E)) (fisherForm J) t :=
+  sharp τPre_pos zero_le_one
 
 /-- **T2b (exactness).** For `τ > 0`, `δ ≥ 0` and nontrivial `V`, `W` there is a pair
 `(J, E)` with `‖E‖ = δ` for which `E_F ≤ t` holds **if and only if** `arsinh(δ·τ/2) ≤ t`:
@@ -626,12 +721,33 @@ theorem isLeast_uniform_bound [Nontrivial V] [Nontrivial W] {τ δ : ℝ} (hτ :
     obtain ⟨J, E, hE, h⟩ := exists_fisherErrLe_iff (V := V) (W := W) hτ hδ
     exact (h t).mp (ht J E hE.le)
 
+/-- **T2b (the closed form is exact for Jacobians `ℝ^d → ℝ^m`).** For all dimensions
+`d, m ≥ 1`, Euclidean norms on `ℝ^d` and `ℝ^m` (so `‖E‖` is the largest singular value of the
+Jacobian error), `τ > 0` and `δ ≥ 0`: `arsinh(δ·τ/2)` is the least `t` such that `E_F ≤ t` for
+every box Jacobian `J` and every Jacobian error with `‖E‖ ≤ δ`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
+theorem isLeast_uniform_bound_euclidean (d m : ℕ) [NeZero d] [NeZero m] {τ δ : ℝ}
+    (hτ : 0 < τ) (hδ : 0 ≤ δ) :
+    IsLeast {t : ℝ | ∀ J E : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin m),
+      ‖E‖ ≤ δ → FisherErrLe τ (fisherForm (J + E)) (fisherForm J) t}
+      (Real.arsinh (δ * τ / 2)) :=
+  isLeast_uniform_bound hτ hδ
+
 /-- Non-vacuity: Jacobians `ℝ² → ℝ³` (Euclidean norms), pre-registered `τ = ln 1.5`,
 `δ = 1`. -/
 example : IsLeast {t : ℝ | ∀ J E : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 3),
     ‖E‖ ≤ 1 → FisherErrLe τPre (fisherForm (J + E)) (fisherForm J) t}
     (Real.arsinh (1 * τPre / 2)) :=
-  isLeast_uniform_bound τPre_pos zero_le_one
+  isLeast_uniform_bound_euclidean 2 3 τPre_pos zero_le_one
+
+/-- Non-vacuity of `exists_ratioLe_iff`: Jacobians `ℝ^d → ℝ^m` with `d, m ≥ 1`. -/
+example (d m : ℕ) [NeZero d] [NeZero m] {τ δ : ℝ} (hτ : 0 < τ) (hδ : 0 ≤ δ) :
+    ∃ J E : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin m), ‖E‖ = δ ∧
+      ∀ κ : ℝ, 1 ≤ κ →
+        (RatioLe τ κ (fisherForm (J + E)) (fisherForm J) ↔ δ * τ ≤ (κ - 1) / Real.sqrt κ) :=
+  exists_ratioLe_iff hτ hδ
 
 end Sharp
 
@@ -657,7 +773,8 @@ section Remarks
 variable {V : Type*} [NormedAddCommGroup V]
 
 /-- If the two-sided ratio bound holds with a factor `κ ≤ 1/c` and `κ ≤ 2`, then the pair is
-neither INVENTED nor LOST at structural factor `c`. (`qe`, `qb` nonnegative forms.) -/
+neither INVENTED nor LOST at structural factor `c`. (`qe`, `qb` nonnegative forms. No
+hypothesis on `τ` is needed: the proof only uses `‖v‖²/τ² ≥ 0`.) -/
 theorem not_flagged_of_ratioLe {c τ κ : ℝ} (hc : 0 < c) {qe qb : V → ℝ}
     (hqe : ∀ v, 0 ≤ qe v) (hqb : ∀ v, 0 ≤ qb v) (hκc : κ * c ≤ 1) (hκ2 : κ ≤ 2)
     (h : RatioLe τ κ qe qb) : ¬ Invented c τ qe qb ∧ ¬ Lost c τ qe qb := by
@@ -678,7 +795,8 @@ theorem not_flagged_of_ratioLe {c τ κ : ℝ} (hc : 0 < c) {qe qb : V → ℝ}
     not_lost_iff.mpr (key qb qe hqe fun v => (h v).2)⟩
 
 /-- Conversely, a pair that is neither INVENTED nor LOST at structural factor `c` satisfies
-the two-sided ratio bound with any factor `κ ≥ 1/c`, `κ ≥ 2`. -/
+the two-sided ratio bound with any factor `κ ≥ 1/c`, `κ ≥ 2`. (Again no hypothesis on `τ` is
+needed.) -/
 theorem ratioLe_of_not_flagged {c τ κ : ℝ} (hc : 0 < c) {qe qb : V → ℝ}
     (hqe : ∀ v, 0 ≤ qe v) (hqb : ∀ v, 0 ≤ qb v) (hκc : 1 ≤ κ * c) (hκ2 : 2 ≤ κ)
     (hI : ¬ Invented c τ qe qb) (hL : ¬ Lost c τ qe qb) : RatioLe τ κ qe qb := by
@@ -877,7 +995,11 @@ theorem inv_sub_one_div_sqrt_inv {c : ℝ} (hc : 0 < c) :
 The left side is the Jacobian-error budget `δτ` that certifies "not flagged" through `E_F`
 (`not_flagged_via_fisherErr`); the right side is the budget of the direct certificate
 (`δτ ≤ √(1 − c)`, T2, not proved in this file). So the route through `E_F` is the more
-conservative one.
+conservative one. The range `1/2 ≤ c ≤ 1` contains the pre-registered `c = 0.64` and both
+sensitivity rows.
+
+Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64 (sensitivity rows
+0.72 and 0.5)".
 
 Changed vs target: none in substance; the target has `c < 1`, the boundary `c = 1` (both
 sides `0`) is included here. -/
@@ -908,6 +1030,14 @@ theorem sub_div_sqrt_eq_sqrt_sub_half :
   have hs : 0 < Real.sqrt (1 / 2 : ℝ) := Real.sqrt_pos.mpr (by norm_num)
   have h2 : Real.sqrt (1 / 2 : ℝ) ^ 2 = 1 / 2 := Real.sq_sqrt (by norm_num)
   rw [show (1 : ℝ) - 1 / 2 = 1 / 2 by norm_num, div_eq_iff hs.ne', ← sq, h2]
+
+/-- Non-vacuity of the comparison at the sensitivity row `c = 0.72`. -/
+example : (1 - (18 / 25 : ℝ)) / Real.sqrt (18 / 25) < Real.sqrt (1 - 18 / 25) :=
+  sub_div_sqrt_lt_sqrt_sub (by norm_num) (by norm_num)
+
+/-- The comparison with the hypotheses of the target (`1/2 ≤ c < 1`). -/
+example {c : ℝ} (hc : 1 / 2 ≤ c) (hc1 : c < 1) : (1 - c) / Real.sqrt c ≤ Real.sqrt (1 - c) :=
+  sub_div_sqrt_le_sqrt_sub hc hc1.le
 
 end Remarks
 
@@ -944,6 +1074,23 @@ theorem not_flagged_via_fisherErr {c τ δ : ℝ} (hτ : 0 < τ) (hc : 1 / 2 ≤
     (fisherForm_zero _) (fisherForm_zero _)
     (fisherErrLe_half_log_inv hτ (by linarith) hE hx)
 
+/-- **T2b (remark: the budget through `E_F` is exact).** For `τ > 0`, `δ ≥ 0`, `c > 0` and
+nontrivial `V`, `W`: the bound `E_F ≤ ½ ln(1/c)` holds for **every** box Jacobian `J` and every
+Jacobian error with `‖E‖ ≤ δ` if and only if `δ·τ ≤ (1 − c)/√c`. So `(1 − c)/√c` is exactly
+the Jacobian-error budget that the level `E_F ≤ ½ ln(1/c)` stands for; it is the left side of
+the comparison `sub_div_sqrt_le_sqrt_sub`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)." -/
+theorem forall_fisherErrLe_half_log_inv_iff [Nontrivial V] [Nontrivial W] {c τ δ : ℝ}
+    (hτ : 0 < τ) (hδ : 0 ≤ δ) (hc : 0 < c) :
+    (∀ J E : V →L[ℝ] W, ‖E‖ ≤ δ →
+        FisherErrLe τ (fisherForm (J + E)) (fisherForm J) (1 / 2 * Real.log (1 / c))) ↔
+      δ * τ ≤ (1 - c) / Real.sqrt c := by
+  rw [← inv_sub_one_div_sqrt_inv hc, le_div_sqrt_iff_arsinh_le (by positivity)]
+  exact ⟨fun h => (isLeast_uniform_bound (V := V) (W := W) hτ hδ).2 h,
+    fun h J E hE => fisherErrLe_mono h (fisherErrLe_arsinh hτ hE)⟩
+
 /-! ## 6. The pre-registered instances: `τ = τPre = ln 1.5`, `c = cPre = 0.64` -/
 
 /-- **T2b (closed form, pre-registered `τ`).** With `τ = σ_f = ln 1.5`:
@@ -962,7 +1109,9 @@ theorem one_sub_cPre_div_sqrt_cPre : (1 - cPre) / Real.sqrt cPre = 9 / 20 := by
 
 /-- **T2b (remark, pre-registered numbers).** At `c = 0.64` the budget through `E_F` is
 `(1 − c)/√c = 9/20`, the budget of the direct certificate is `√(1 − c) = 3/5`, and
-`9/20 < 3/5`. -/
+`9/20 < 3/5`.
+
+Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64". -/
 theorem cPre_budgets :
     (1 - cPre) / Real.sqrt cPre = 9 / 20 ∧ Real.sqrt (1 - cPre) = 3 / 5 ∧
       (1 - cPre) / Real.sqrt cPre < Real.sqrt (1 - cPre) := by
@@ -1055,6 +1204,26 @@ example (d m : ℕ) (J E : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace �
   ⟨fisherErrLe_pre hE (by rw [one_mul]; exact τPre_le),
     not_flagged_via_fisherErr_pre hE (by rw [one_mul]; exact τPre_le)⟩
 
+/-- **T2b (remark, pre-registered instance: the budget `9/20` is exact).** With `τ = ln 1.5`,
+for `δ ≥ 0` and nontrivial `V`, `W`: `E_F ≤ ln(5/4) = ½ ln(1/0.64)` holds for every box
+Jacobian and every Jacobian error with `‖E‖ ≤ δ` if and only if `δ·ln 1.5 ≤ 9/20`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)." and "Thresholds: σ_f = τ = ln 1.5; structural
+factor 0.64". -/
+theorem forall_fisherErrLe_pre_iff [Nontrivial V] [Nontrivial W] {δ : ℝ} (hδ : 0 ≤ δ) :
+    (∀ J E : V →L[ℝ] W, ‖E‖ ≤ δ →
+        FisherErrLe τPre (fisherForm (J + E)) (fisherForm J) (Real.log (5 / 4))) ↔
+      δ * τPre ≤ 9 / 20 := by
+  rw [← half_log_inv_cPre, forall_fisherErrLe_half_log_inv_iff τPre_pos hδ cPre_pos,
+    one_sub_cPre_div_sqrt_cPre]
+
+/-- Non-vacuity: Jacobians `ℝ² → ℝ³` (Euclidean norms) and `δ = 1`; both sides hold
+(`1·ln 1.5 ≤ 9/20`). -/
+example : ∀ J E : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 3), ‖E‖ ≤ 1 →
+    FisherErrLe τPre (fisherForm (J + E)) (fisherForm J) (Real.log (5 / 4)) :=
+  (forall_fisherErrLe_pre_iff zero_le_one).mpr (by rw [one_mul]; exact τPre_le)
+
 end RemarksMaps
 
 section RemarksPre
@@ -1077,6 +1246,18 @@ theorem sandwich_pre {qe qb : V → ℝ} (hqe : ∀ v, 0 ≤ qe v) (hqb : ∀ v,
   · rw [← half_log_inv_cPre] at h
     exact not_flagged_of_fisherErrLe_half_log_inv τPre_pos half_le_cPre hqe hqb hqe0 hqb0 h
   · exact fisherErrLe_of_not_flagged τPre_pos half_le_cPre hqe hqb hqe0 hqb0 h.1 h.2
+
+/-- Non-vacuity of `sandwich_pre`: it applies to the Fisher forms of any emulator and box
+Jacobians `ℝ^d → ℝ^m` (Euclidean norms); every hypothesis is discharged. -/
+example (d m : ℕ) (Je Jb : EuclideanSpace ℝ (Fin d) →L[ℝ] EuclideanSpace ℝ (Fin m)) :
+    (FisherErrLe τPre (fisherForm Je) (fisherForm Jb) (Real.log (5 / 4)) →
+        ¬ Invented cPre τPre (fisherForm Je) (fisherForm Jb) ∧
+          ¬ Lost cPre τPre (fisherForm Je) (fisherForm Jb)) ∧
+      (¬ Invented cPre τPre (fisherForm Je) (fisherForm Jb) ∧
+          ¬ Lost cPre τPre (fisherForm Je) (fisherForm Jb) →
+        FisherErrLe τPre (fisherForm Je) (fisherForm Jb) (1 / 2 * Real.log 2)) :=
+  sandwich_pre (fisherForm_nonneg _) (fisherForm_nonneg _) (fisherForm_zero _)
+    (fisherForm_zero _)
 
 /-- Non-vacuity of the two tightness remarks at the pre-registered constants: some
 one-dimensional pair with `E_F ≤ ln(5/4) + 1/100` is INVENTED, and some pair that is not
