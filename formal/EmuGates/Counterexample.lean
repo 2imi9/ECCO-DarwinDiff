@@ -27,11 +27,22 @@ What is proved (for general `c` and `τ`; the pre-registered instance `c = cPre 
   the emulator `u ↦ f u + η · sin (M ⟪e, u − u₀⟫ / η) • w` is within `η` of `f` everywhere, and
   its Fisher form at `u₀` along `e` equals `M²`; it is INVENTED as soon as `M > 1/τ`.
 * Headline — `exists_invented_within`: for every tolerance `η > 0`, however small, there is an
-  emulator within `η` of the box everywhere that is INVENTED at the point.
+  emulator within `η` of the box everywhere that is INVENTED at the point. Equivalently
+  (`no_forward_accuracy_certificate`) no output tolerance certifies the absence of INVENTED.
+* Beyond the target (last section, clearly marked; not part of the claim T1). The same
+  emulator has Jacobian error of size `|M|` along `e` (`norm_rippleJacobian_sub_apply`), is
+  seen by the exact-null check (`condSigma_rippleJacobian_lt`), exists for every box and not
+  only flat ones (`exists_invented_within_of_any_box`), has a mirror image that is LOST
+  (`exists_lost_within`), passes the misfit contour P1 at a common optimum
+  (`rippleEmulator_common_optimum`), is not flagged by the profile statistic
+  (`rippleEmulator_profile_blind`), and can be a pure invention that loses nothing
+  (`fisherForm_rippleJacobian_of_orthogonal`, `not_lost_rippleJacobian_of_orthogonal`).
 
 What is not proved here: nothing about real data or about any particular trained emulator.
 The file only shows that a bound on the output error, however small, cannot by itself rule
-out INVENTED; this is why the gates test the Fisher structure directly.
+out INVENTED; this is why the gates test the Fisher structure directly. The positive
+counterparts are other claims of this project (T2: a bound on the Jacobian error; T6: a bound
+on the output error together with a curvature bound).
 -/
 import EmuGates.Basic
 
@@ -124,6 +135,14 @@ theorem exists_smooth_small_steep {η : ℝ} (hη : 0 < η) (M : ℝ) :
 example : ∃ g : ℝ → ℝ, (∀ n : WithTop ℕ∞, ContDiff ℝ n g) ∧ (∀ u, |g u| ≤ 1 / 1000) ∧
     HasDerivAt g 1000 0 :=
   exists_smooth_small_steep (by norm_num) 1000
+
+/-- Reading the smoothness clause of `ripple_small_steep`: twice continuously differentiable,
+`C^∞` and real-analytic are three of its instances. -/
+example {η : ℝ} (hη : 0 < η) (M : ℝ) :
+    ContDiff ℝ 2 (fun u : ℝ => η * Real.sin (M * u / η)) ∧
+      ContDiff ℝ ∞ (fun u : ℝ => η * Real.sin (M * u / η)) ∧
+      ContDiff ℝ ω (fun u : ℝ => η * Real.sin (M * u / η)) :=
+  ⟨(ripple_small_steep hη M).1 2, (ripple_small_steep hη M).1 ∞, (ripple_small_steep hη M).1 ω⟩
 
 /-! ## Two numerical helpers -/
 
@@ -240,12 +259,19 @@ example : ∃ (re : ℝ → ℝ) (Je : ℝ →L[ℝ] ℝ),
   exists_invented_within_one_dim_pre (r := fun _ => 7) (hasFDerivAt_const (7 : ℝ) (0 : ℝ))
     (by norm_num)
 
-/-- Non-vacuity of the explicit form: constant box, `η = 1/1000`, slope `3`, pre-registered
-constants. The emulator `u ↦ 7 + (1/1000) · sin (3 u / (1/1000))` is INVENTED at `0`. -/
-example : Invented cPre τPre (fisherForm ((3 : ℝ) • ContinuousLinearMap.id ℝ ℝ))
-    (fisherForm (0 : ℝ →L[ℝ] ℝ)) :=
-  (one_dim_spec (r := fun _ => 7) (hasFDerivAt_const (7 : ℝ) (0 : ℝ))
-    (show (0 : ℝ) < 1 / 1000 by norm_num) 3).2.2.2 cPre τPre τPre_pos one_div_τPre_lt_three
+/-- Non-vacuity of the explicit form: constant box `7`, base point `0`, `η = 1/1000`, slope
+`3`, pre-registered constants. The emulator `u ↦ 7 + (1/1000) · sin (3 (u − 0) / (1/1000))`
+is within one thousandth of the box everywhere, has Jacobian `x ↦ 3 x` at `0`, and is
+INVENTED there. -/
+example :
+    (∀ u : ℝ, |(7 + 1 / 1000 * Real.sin (3 * (u - 0) / (1 / 1000))) - 7| ≤ 1 / 1000) ∧
+      HasFDerivAt (fun u : ℝ => 7 + 1 / 1000 * Real.sin (3 * (u - 0) / (1 / 1000)))
+        ((3 : ℝ) • ContinuousLinearMap.id ℝ ℝ) 0 ∧
+      Invented cPre τPre (fisherForm ((3 : ℝ) • ContinuousLinearMap.id ℝ ℝ))
+        (fisherForm (0 : ℝ →L[ℝ] ℝ)) := by
+  obtain ⟨h1, h2, -, h4⟩ := one_dim_spec (r := fun _ => (7 : ℝ)) (u₀ := 0)
+    (hasFDerivAt_const (7 : ℝ) (0 : ℝ)) (show (0 : ℝ) < 1 / 1000 by norm_num) 3
+  exact ⟨h1, h2, h4 cPre τPre τPre_pos one_div_τPre_lt_three⟩
 
 /-! ## Part 3. Any dimension: the ripple emulator -/
 
@@ -433,6 +459,18 @@ theorem exists_norm_eq_one (W : Type*) [NormedAddCommGroup W] [NormedSpace ℝ W
   obtain ⟨w, hw⟩ := exists_ne (0 : W)
   exact ⟨(‖w‖⁻¹ : ℝ) • w, norm_smul_inv_norm hw⟩
 
+/-- Why the headline assumes a nonzero output vector (`[Nontrivial W]`): into the zero space
+every Jacobian vanishes, so no emulator is INVENTED, whatever `c` and `τ`. -/
+theorem not_invented_of_subsingleton [Subsingleton W] (c τ : ℝ) (Je J : V →L[ℝ] W) :
+    ¬ Invented c τ (fisherForm Je) (fisherForm J) := by
+  rw [not_invented_iff]
+  intro x
+  have h1 : Je x = 0 := Subsingleton.elim _ _
+  have h2 : J x = 0 := Subsingleton.elim _ _
+  have h3 : 0 ≤ ‖x‖ ^ 2 / τ ^ 2 := by positivity
+  simp only [fisherForm_apply, h1, h2, norm_zero]
+  simpa using h3
+
 /-- **T1 (headline: forward accuracy does not prevent invention).** For every tolerance
 `η > 0`, however small, there is an emulator within `η` of the box everywhere that is
 INVENTED at the point.
@@ -450,6 +488,10 @@ it — there are an emulator `fe : V → W` and a continuous linear map `Je` wit
 The witness is the ripple emulator along `e/‖e‖` with slope `M = 2/τ > 1/τ`, see
 `rippleEmulator_spec`. `c` plays no role because the box term of the rule vanishes in
 direction `e` (for `c = 0`, which the rule never uses, Lean reads `0 / 0` as `0`).
+
+Changed vs target: nothing of substance. The direction `e` need only be nonzero (it is
+normalised in the proof), and the unit output direction of the target is obtained from
+`[Nontrivial W]`; that hypothesis cannot be dropped, see `not_invented_of_subsingleton`.
 
 Formalises: "Forward accuracy (a) and gradient accuracy (b) are reported and gate nothing:
 forward accuracy does not certify invertibility." -/
@@ -482,7 +524,33 @@ theorem exists_invented_within_pre [Nontrivial W] {f : V → W} {J : V →L[ℝ]
         Invented cPre τPre (fisherForm Je) (fisherForm J) :=
   exists_invented_within hf he hJe cPre τPre_pos hη
 
+/-- **T1 (headline, "no certificate" form).** No output tolerance certifies the absence of
+invention: there is no `η > 0` such that every emulator within `η` of the box everywhere,
+differentiable at the point, is free of INVENTED there. Same hypotheses as
+`exists_invented_within`: the box has derivative `J` at `u₀` and is exactly flat in a nonzero
+direction `e`; the output space has a nonzero vector; `τ > 0`; `c` arbitrary. A sufficient
+accuracy certificate must therefore control more than the output error.
+
+Formalises: "Forward accuracy (a) and gradient accuracy (b) are reported and gate nothing:
+forward accuracy does not certify invertibility." -/
+theorem no_forward_accuracy_certificate [Nontrivial W] {f : V → W} {J : V →L[ℝ] W} {u₀ e : V}
+    (hf : HasFDerivAt f J u₀) (he : e ≠ 0) (hJe : J e = 0) (c : ℝ) {τ : ℝ} (hτ : 0 < τ) :
+    ¬ ∃ η : ℝ, 0 < η ∧ ∀ (fe : V → W) (Je : V →L[ℝ] W),
+        (∀ u, ‖fe u - f u‖ ≤ η) → HasFDerivAt fe Je u₀ →
+          ¬ Invented c τ (fisherForm Je) (fisherForm J) := by
+  rintro ⟨η, hη, h⟩
+  obtain ⟨fe, Je, h1, h2, h3⟩ := exists_invented_within hf he hJe c hτ hη
+  exact h fe Je h1 h2 h3
+
 end Dim
+
+/-- Non-vacuity of the "no certificate" form: a constant box on `ℝ` (flat everywhere),
+pre-registered constants. No tolerance on the output error rules out INVENTED at `0`. -/
+example : ¬ ∃ η : ℝ, 0 < η ∧ ∀ (fe : ℝ → ℝ) (Je : ℝ →L[ℝ] ℝ),
+    (∀ u, ‖fe u - 7‖ ≤ η) → HasFDerivAt fe Je 0 →
+      ¬ Invented cPre τPre (fisherForm Je) (fisherForm (0 : ℝ →L[ℝ] ℝ)) :=
+  no_forward_accuracy_certificate (f := fun _ : ℝ => (7 : ℝ)) (e := (1 : ℝ))
+    (hasFDerivAt_const (7 : ℝ) (0 : ℝ)) one_ne_zero (by simp) cPre τPre_pos
 
 /-! ## Non-vacuity in two dimensions
 
@@ -523,5 +591,363 @@ example :
     (hasFDerivAt_coord_zero 0) (by simp) (by simp) (by simp)
     (show (0 : ℝ) < 1 / 100 by norm_num) 3
   exact ⟨h1, h3, h4 cPre τPre τPre_pos one_div_τPre_lt_three⟩
+
+/-! ## Beyond the target: what else the same emulator shows
+
+Nothing in this section is part of the target claim T1. The statements use the same ripple
+emulator and are recorded because they bear on the gate design: which pre-registered
+statistics see the ripple (the structural rule, the exact-null check) and which do not (the
+output error, the misfit contour P1, the profile statistic). -/
+
+section Beyond
+
+variable {V W : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [NormedAddCommGroup W] [NormedSpace ℝ W]
+
+/-! ### The Jacobian error and the exact-null check see the ripple -/
+
+/-- The Jacobian error of the ripple emulator at the base point is the rank-one map
+`E = M · w eᵀ`: `E x = (M ⟪e, x⟫) • w`. -/
+theorem rippleJacobian_sub_apply (J : V →L[ℝ] W) (e : V) (w : W) (M : ℝ) (x : V) :
+    (rippleJacobian J e w M - J) x = (M * ⟪e, x⟫_ℝ) • w := by
+  simp [rippleJacobian_apply]
+
+/-- **T1 (beyond the target: the Jacobian error is not small).** For unit `e` and `w`, the
+Jacobian error `E = J̃ − J` of the ripple emulator satisfies `‖E e‖ = |M|`, whatever the
+amplitude `η`. The ripple is invisible in the outputs (error at most `η`) but not in the
+Jacobian: a slope `M > 1/τ` means a Jacobian error above `1/τ` along `e`. -/
+theorem norm_rippleJacobian_sub_apply (J : V →L[ℝ] W) {e : V} (he : ‖e‖ = 1) {w : W}
+    (hw : ‖w‖ = 1) (M : ℝ) : ‖(rippleJacobian J e w M - J) e‖ = |M| := by
+  rw [rippleJacobian_sub_apply, real_inner_self_eq_norm_sq, he, norm_smul, hw]
+  simp
+
+/-- Along a flat unit direction `e`, the conditional σ of the ripple Jacobian,
+`1 / sqrt (eᵀ F_emu e)`, equals `1/M` (for `M > 0`; the square root is of `M² > 0`). -/
+theorem condSigma_rippleJacobian {J : V →L[ℝ] W} {e : V} (hJe : J e = 0) (he : ‖e‖ = 1)
+    {w : W} (hw : ‖w‖ = 1) {M : ℝ} (hM : 0 < M) :
+    1 / Real.sqrt (fisherForm (rippleJacobian J e w M) e) = 1 / M := by
+  rw [fisherForm_rippleJacobian hJe he hw, Real.sqrt_sq hM.le]
+
+/-- **T1 (beyond the target: the exact-null check).** For a box flat along the unit direction
+`e` (`σ_box(e)` infinite) and slope `M > 1/τ`, the emulator's conditional σ along `e`,
+`1 / sqrt (eᵀ F_emu e) = 1/M`, is strictly below `τ = σ_f`. So the ripple emulator is also
+caught by the individual exact-null check of the pre-registration,
+"Exact nulls, checked individually: INVENTED if σ_emu(e_R) < σ_f.",
+with σ read as the conditional σ `1 / sqrt (eᵀ F e)` of the Setting, the reading under which
+this check is the structural rule in direction `e`. (The marginal σ `sqrt (eᵀ F⁻¹ e)` is never
+smaller than the conditional one; nothing is claimed about it here.) -/
+theorem condSigma_rippleJacobian_lt {J : V →L[ℝ] W} {e : V} (hJe : J e = 0) (he : ‖e‖ = 1)
+    {w : W} (hw : ‖w‖ = 1) {τ : ℝ} (hτ : 0 < τ) {M : ℝ} (hM : 1 / τ < M) :
+    1 / Real.sqrt (fisherForm (rippleJacobian J e w M) e) < τ := by
+  have hM0 : 0 < M := lt_trans (by positivity) hM
+  rw [condSigma_rippleJacobian hJe he hw hM0, div_lt_iff₀ hM0]
+  have h := (div_lt_iff₀ hτ).mp hM
+  linarith
+
+/-! ### Every box, flat or not, has INVENTED emulators within any tolerance -/
+
+/-- **T1 (beyond the target: any box, explicit slope).** No flatness is needed. For an
+arbitrary box Jacobian `J`, a unit direction `e`, a unit output direction `w`, `c > 0` and
+`τ > 0`, the ripple Jacobian `J + M · w eᵀ` is INVENTED against `J` as soon as
+`M > ‖J e‖ + sqrt (‖J e‖² / c + 1/τ²)`. For a flat direction (`J e = 0`) this threshold is
+`1/τ`, as in `invented_rippleJacobian`. (Here `c > 0` is needed: it makes the quantity under
+the square root nonnegative.) -/
+theorem invented_rippleJacobian_of_lt {J : V →L[ℝ] W} {e : V} (he : ‖e‖ = 1) {w : W}
+    (hw : ‖w‖ = 1) {c τ : ℝ} (hc : 0 < c) (hτ : 0 < τ) {M : ℝ}
+    (hM : ‖J e‖ + Real.sqrt (‖J e‖ ^ 2 / c + 1 / τ ^ 2) < M) :
+    Invented c τ (fisherForm (rippleJacobian J e w M)) (fisherForm J) := by
+  have hs0 : 0 ≤ ‖J e‖ ^ 2 / c + 1 / τ ^ 2 := by positivity
+  have hs : 0 ≤ Real.sqrt (‖J e‖ ^ 2 / c + 1 / τ ^ 2) := Real.sqrt_nonneg _
+  have hsq : Real.sqrt (‖J e‖ ^ 2 / c + 1 / τ ^ 2) ^ 2 = ‖J e‖ ^ 2 / c + 1 / τ ^ 2 :=
+    Real.sq_sqrt hs0
+  have hM0 : 0 ≤ M := by linarith [norm_nonneg (J e)]
+  have h2 : rippleJacobian J e w M e = J e + M • w := by
+    simp [rippleJacobian_apply, he]
+  have h3 : ‖M • w‖ = M := by rw [norm_smul, hw, mul_one, Real.norm_of_nonneg hM0]
+  have h4 : M ≤ ‖J e + M • w‖ + ‖J e‖ := by
+    have h := norm_sub_le (J e + M • w) (J e)
+    rw [add_sub_cancel_left, h3] at h
+    exact h
+  have h5 : Real.sqrt (‖J e‖ ^ 2 / c + 1 / τ ^ 2) < ‖J e + M • w‖ := by linarith
+  have h6 : Real.sqrt (‖J e‖ ^ 2 / c + 1 / τ ^ 2) ^ 2 < ‖J e + M • w‖ ^ 2 :=
+    pow_lt_pow_left₀ h5 hs two_ne_zero
+  rw [hsq] at h6
+  refine ⟨e, ?_⟩
+  rw [fisherForm_apply, fisherForm_apply, h2, he]
+  simpa using h6
+
+/-- **T1 (beyond the target: any box).** For every box `f` differentiable at `u₀` — flat or
+not — every `c > 0`, `τ > 0` and every tolerance `η > 0`, there is an emulator within `η` of
+the box everywhere that is INVENTED at `u₀`, provided the parameter space and the output
+space each contain a nonzero vector. So an output-error bound excludes INVENTED nowhere, not
+only on exact nulls. -/
+theorem exists_invented_within_of_any_box [Nontrivial V] [Nontrivial W] {f : V → W}
+    {J : V →L[ℝ] W} {u₀ : V} (hf : HasFDerivAt f J u₀) {c τ : ℝ} (hc : 0 < c) (hτ : 0 < τ)
+    {η : ℝ} (hη : 0 < η) :
+    ∃ (fe : V → W) (Je : V →L[ℝ] W),
+      (∀ u, ‖fe u - f u‖ ≤ η) ∧ HasFDerivAt fe Je u₀ ∧
+        Invented c τ (fisherForm Je) (fisherForm J) := by
+  obtain ⟨e, he⟩ := exists_norm_eq_one V
+  obtain ⟨w, hw⟩ := exists_norm_eq_one W
+  exact ⟨rippleEmulator f u₀ e w η (‖J e‖ + Real.sqrt (‖J e‖ ^ 2 / c + 1 / τ ^ 2) + 1),
+    rippleJacobian J e w (‖J e‖ + Real.sqrt (‖J e‖ ^ 2 / c + 1 / τ ^ 2) + 1),
+    norm_rippleEmulator_sub_le f u₀ e hw hη.le _, hasFDerivAt_rippleEmulator hf e w hη.ne' _,
+    invented_rippleJacobian_of_lt he hw hc hτ (lt_add_one _)⟩
+
+/-- Non-vacuity: the box `u ↦ u` on `ℝ` is nowhere flat (slope `1`), yet for the
+pre-registered constants there is an INVENTED emulator within one thousandth of it. -/
+example : ∃ (re : ℝ → ℝ) (Je : ℝ →L[ℝ] ℝ),
+    (∀ u, ‖re u - u‖ ≤ 1 / 1000) ∧ HasFDerivAt re Je 0 ∧
+      Invented cPre τPre (fisherForm Je) (fisherForm (ContinuousLinearMap.id ℝ ℝ)) :=
+  exists_invented_within_of_any_box (f := fun u : ℝ => u) (hasFDerivAt_id (0 : ℝ)) cPre_pos
+    τPre_pos (by norm_num)
+
+/-! ### The mirror image: an emulator within any tolerance that is LOST -/
+
+/-- **T1 (beyond the target: the mirror image, LOST).** Let the box have derivative `J` at
+`u₀` and constrain a unit direction `e` to better than one range width: `‖J e‖ > 1/τ`
+(conditional `σ_box(e) < τ`). Then for every `c` and every tolerance `η > 0` there is an
+emulator within `η` of the box everywhere whose Jacobian at `u₀` vanishes on `e` — the
+emulator is exactly flat where the box is informative — and which is therefore LOST.
+The witness subtracts the ripple that cancels `J e`:
+`fe u = f u − η · sin (‖J e‖ ⟪e, u − u₀⟫ / η) • (J e / ‖J e‖)`.
+
+This is the literal reading of "forward accuracy does not certify invertibility": the
+emulator's Fisher form is singular along `e` although its outputs match the box to within
+`η`. -/
+theorem exists_lost_within {f : V → W} {J : V →L[ℝ] W} {u₀ e : V} (hf : HasFDerivAt f J u₀)
+    (he : ‖e‖ = 1) (c : ℝ) {τ : ℝ} (hτ : 0 < τ) (hJe : 1 / τ < ‖J e‖) {η : ℝ} (hη : 0 < η) :
+    ∃ (fe : V → W) (Je : V →L[ℝ] W),
+      (∀ u, ‖fe u - f u‖ ≤ η) ∧ HasFDerivAt fe Je u₀ ∧ Je e = 0 ∧
+        Lost c τ (fisherForm Je) (fisherForm J) := by
+  have ha : 0 < ‖J e‖ := lt_trans (by positivity) hJe
+  have hne : J e ≠ 0 := norm_pos_iff.mp ha
+  have hw : ‖(‖J e‖⁻¹ : ℝ) • J e‖ = 1 := norm_smul_inv_norm hne
+  have hzero : rippleJacobian J e ((‖J e‖⁻¹ : ℝ) • J e) (-‖J e‖) e = 0 := by
+    rw [rippleJacobian_apply, real_inner_self_eq_norm_sq, he, smul_smul]
+    have h1 : -‖J e‖ * 1 ^ 2 * ‖J e‖⁻¹ = -1 := by
+      field_simp
+    rw [h1]
+    simp
+  refine ⟨rippleEmulator f u₀ e ((‖J e‖⁻¹ : ℝ) • J e) η (-‖J e‖),
+    rippleJacobian J e ((‖J e‖⁻¹ : ℝ) • J e) (-‖J e‖),
+    norm_rippleEmulator_sub_le f u₀ e hw hη.le _, hasFDerivAt_rippleEmulator hf e _ hη.ne' _,
+    hzero, ?_⟩
+  refine lost_iff_invented_swap.mpr ⟨e, ?_⟩
+  rw [fisherForm_apply, fisherForm_apply, hzero, he]
+  have h := one_div_sq_lt_sq hτ hJe
+  simpa using h
+
+/-- Non-vacuity: the box `u ↦ 3 u` on `ℝ` has slope `3 > 1/τ` for the pre-registered `τ`;
+there is an emulator within one thousandth of it everywhere that is exactly flat at `0` and
+LOST for the pre-registered constants. -/
+example : ∃ (re : ℝ → ℝ) (Je : ℝ →L[ℝ] ℝ),
+    (∀ u, ‖re u - 3 * u‖ ≤ 1 / 1000) ∧ HasFDerivAt re Je 0 ∧ Je 1 = 0 ∧
+      Lost cPre τPre (fisherForm Je) (fisherForm ((3 : ℝ) • ContinuousLinearMap.id ℝ ℝ)) :=
+  exists_lost_within (f := fun u : ℝ => 3 * u) (e := (1 : ℝ))
+    ((hasFDerivAt_id (0 : ℝ)).const_mul (3 : ℝ)) (by simp) cPre τPre_pos
+    (by simpa using one_div_τPre_lt_three) (by norm_num)
+
+/-! ### The misfit contour P1 does not see the ripple -/
+
+/-- **T1 (beyond the target: P1 passes, P3 fails).** Twin setting: the box fits the data
+exactly at `u₀` (`f u₀ = 0`) and is flat along the unit direction `e`. For the ripple
+emulator with any `η > 0` and any slope `M > 1/τ`:
+
+* `u₀` minimises the box misfit `χ²_box` over all `u`;
+* `u₀` minimises the emulator misfit `χ²_emu` over all `u`, so `û_box = û_emu = u₀` is a
+  legitimate pair of optima (uniqueness of the minimiser is not claimed);
+* the P1 excess `χ²_box(û_emu) − χ²_box(û_box)` at this pair is `0`, so P1 (`≤ 0.25`) passes;
+* the emulator is INVENTED at its own optimum `û_emu = u₀`, for every `c`: P3 fails.
+
+So the misfit contour cannot replace the structural test. Pre-registration:
+"P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25." and
+"P3, same structure at û_emu: neither INVENTED nor LOST". -/
+theorem rippleEmulator_common_optimum {f : V → W} {J : V →L[ℝ] W} {u₀ e : V}
+    (hf : HasFDerivAt f J u₀) (hfit : f u₀ = 0) (hJe : J e = 0) (he : ‖e‖ = 1) {w : W}
+    (hw : ‖w‖ = 1) {η : ℝ} (hη : 0 < η) (c : ℝ) {τ : ℝ} (hτ : 0 < τ) {M : ℝ}
+    (hM : 1 / τ < M) :
+    (∀ u, chiSq f u₀ ≤ chiSq f u) ∧
+      (∀ u, chiSq (rippleEmulator f u₀ e w η M) u₀ ≤ chiSq (rippleEmulator f u₀ e w η M) u) ∧
+      p1Excess f u₀ u₀ = 0 ∧
+      HasFDerivAt (rippleEmulator f u₀ e w η M) (rippleJacobian J e w M) u₀ ∧
+      Invented c τ (fisherForm (rippleJacobian J e w M)) (fisherForm J) := by
+  have h1 : chiSq f u₀ = 0 := by simp [chiSq, hfit]
+  have h2 : chiSq (rippleEmulator f u₀ e w η M) u₀ = 0 := by
+    simp [chiSq, rippleEmulator_self, hfit]
+  refine ⟨fun u => ?_, fun u => ?_, ?_, hasFDerivAt_rippleEmulator hf e w hη.ne' M,
+    invented_rippleJacobian hJe he hw c hτ hM⟩
+  · rw [h1]
+    exact sq_nonneg ‖f u‖
+  · rw [h2]
+    exact sq_nonneg ‖rippleEmulator f u₀ e w η M u‖
+  · simp [p1Excess]
+
+/-! ### The profile statistic does not see the ripple -/
+
+/-- If the box is constant along the line through `u₀` in direction `e`, its derivative at
+`u₀` vanishes on `e`. -/
+theorem apply_eq_zero_of_const_along {f : V → W} {J : V →L[ℝ] W} {u₀ e : V}
+    (hf : HasFDerivAt f J u₀) (hline : ∀ t : ℝ, f (u₀ + t • e) = f u₀) : J e = 0 := by
+  have h1 : HasDerivAt (fun t : ℝ => u₀ + t • e) e 0 := by
+    have h := ((hasDerivAt_id (0 : ℝ)).smul_const e).const_add u₀
+    rw [one_smul] at h
+    exact h
+  have hf' : HasFDerivAt f J (u₀ + (0 : ℝ) • e) := by
+    rw [zero_smul, add_zero]
+    exact hf
+  have h2 : HasDerivAt (fun t : ℝ => f (u₀ + t • e)) (J e) 0 :=
+    HasFDerivAt.comp_hasDerivAt (f := fun t : ℝ => u₀ + t • e) (l := f) (0 : ℝ) hf' h1
+  have h3 : HasDerivAt (fun t : ℝ => f (u₀ + t • e)) 0 0 := by
+    have h4 : (fun t : ℝ => f (u₀ + t • e)) = fun _ => f u₀ := funext hline
+    rw [h4]
+    exact hasDerivAt_const 0 (f u₀)
+  exact h2.unique h3
+
+/-- If the box is constant along the line `u₀ + t e`, the misfit of the ripple emulator rises
+along that line, from its value at `u₀`, by at most `η (2 ‖f u₀‖ + η)`, for every `t` and
+every slope `M`. -/
+theorem profile_rise_rippleEmulator_le {f : V → W} {u₀ e : V}
+    (hline : ∀ t : ℝ, f (u₀ + t • e) = f u₀) {w : W} (hw : ‖w‖ = 1) {η : ℝ} (hη : 0 ≤ η)
+    (M t : ℝ) :
+    chiSq (rippleEmulator f u₀ e w η M) (u₀ + t • e) - chiSq (rippleEmulator f u₀ e w η M) u₀
+      ≤ η * (2 * ‖f u₀‖ + η) := by
+  have h1 : ‖rippleEmulator f u₀ e w η M (u₀ + t • e)‖ ≤ ‖f u₀‖ + η := by
+    have h := norm_rippleEmulator_sub_le f u₀ e hw hη M (u₀ + t • e)
+    rw [hline t] at h
+    have h' := norm_le_insert' (rippleEmulator f u₀ e w η M (u₀ + t • e)) (f u₀)
+    linarith
+  have h0 : 0 ≤ ‖rippleEmulator f u₀ e w η M (u₀ + t • e)‖ := norm_nonneg _
+  have h2 : ‖rippleEmulator f u₀ e w η M (u₀ + t • e)‖ ^ 2 ≤ (‖f u₀‖ + η) ^ 2 :=
+    pow_le_pow_left₀ h0 h1 2
+  simp only [chiSq, rippleEmulator_self]
+  nlinarith
+
+/-- **T1 (beyond the target: the profile statistic does not see the ripple).** Twin setting
+on an exact null: the box residual vanishes on the whole line `u₀ + t e` (`e` a unit vector),
+i.e. the outputs do not depend on the parameter along `e` and the data are fitted exactly.
+For the ripple emulator with any `η > 0` and any slope `M > 1/τ`:
+
+* `u₀` minimises the emulator misfit `χ²_emu` over all `u` (it is an emulator optimum);
+* sweeping along `e` from that optimum, the emulator's own `χ²` rises by at most `η²`, for
+  every `t`: with `η ≤ 1` the rise never exceeds `1`, so the profile statistic does not flag;
+* yet the emulator is INVENTED at `u₀`, for every `c`.
+
+So the profile statistic and the local structural rule are not interchangeable: a
+small-amplitude, steep ripple is flagged by the local rule only. Pre-registration:
+"Profile along the null. At each emulator optimum, sweep u_R across the range with the other
+coordinates fixed. Flag if the emulator's own χ² rises by more than 1." -/
+theorem rippleEmulator_profile_blind {f : V → W} {J : V →L[ℝ] W} {u₀ e : V}
+    (hf : HasFDerivAt f J u₀) (hline : ∀ t : ℝ, f (u₀ + t • e) = 0) (he : ‖e‖ = 1)
+    {w : W} (hw : ‖w‖ = 1) {η : ℝ} (hη : 0 < η) (c : ℝ) {τ : ℝ} (hτ : 0 < τ) {M : ℝ}
+    (hM : 1 / τ < M) :
+    (∀ u, chiSq (rippleEmulator f u₀ e w η M) u₀ ≤ chiSq (rippleEmulator f u₀ e w η M) u) ∧
+      (∀ t : ℝ, chiSq (rippleEmulator f u₀ e w η M) (u₀ + t • e)
+        - chiSq (rippleEmulator f u₀ e w η M) u₀ ≤ η ^ 2) ∧
+      HasFDerivAt (rippleEmulator f u₀ e w η M) (rippleJacobian J e w M) u₀ ∧
+      Invented c τ (fisherForm (rippleJacobian J e w M)) (fisherForm J) := by
+  have hfit : f u₀ = 0 := by
+    have h := hline 0
+    rwa [zero_smul, add_zero] at h
+  have hconst : ∀ t : ℝ, f (u₀ + t • e) = f u₀ := fun t => by rw [hline t, hfit]
+  have hJe : J e = 0 := apply_eq_zero_of_const_along hf hconst
+  obtain ⟨-, h2, -, h4, h5⟩ := rippleEmulator_common_optimum hf hfit hJe he hw hη c hτ hM
+  refine ⟨h2, fun t => ?_, h4, h5⟩
+  have h := profile_rise_rippleEmulator_le hconst hw hη.le M t
+  rw [hfit, norm_zero] at h
+  nlinarith
+
+/-- Non-vacuity of the last two theorems: the box `u ↦ u 0` on Euclidean `ℝ²` vanishes on the
+whole line through `0` along the second basis vector. With `η = 1/100`, slope `3` and the
+pre-registered constants, `0` is an optimum of the ripple emulator, the profile rise along
+the null is at most `(1/100)² ≤ 1` everywhere, and the emulator is INVENTED at `0`. -/
+example :
+    (∀ t : ℝ,
+        chiSq (rippleEmulator (fun u : EuclideanSpace ℝ (Fin 2) => u 0) 0
+          (EuclideanSpace.single (1 : Fin 2) (1 : ℝ)) (1 : ℝ) (1 / 100) 3)
+          (0 + t • EuclideanSpace.single (1 : Fin 2) (1 : ℝ))
+        - chiSq (rippleEmulator (fun u : EuclideanSpace ℝ (Fin 2) => u 0) 0
+          (EuclideanSpace.single (1 : Fin 2) (1 : ℝ)) (1 : ℝ) (1 / 100) 3) 0 ≤ (1 / 100) ^ 2) ∧
+      Invented cPre τPre
+        (fisherForm (rippleJacobian (EuclideanSpace.proj (0 : Fin 2))
+          (EuclideanSpace.single (1 : Fin 2) (1 : ℝ)) (1 : ℝ) 3))
+        (fisherForm (EuclideanSpace.proj (0 : Fin 2) : EuclideanSpace ℝ (Fin 2) →L[ℝ] ℝ)) := by
+  obtain ⟨-, h2, -, h4⟩ := rippleEmulator_profile_blind
+    (e := EuclideanSpace.single (1 : Fin 2) (1 : ℝ)) (w := (1 : ℝ))
+    (hasFDerivAt_coord_zero 0) (by simp) (by simp) (by simp)
+    (show (0 : ℝ) < 1 / 100 by norm_num) cPre τPre_pos one_div_τPre_lt_three
+  exact ⟨h2, h4⟩
+
+end Beyond
+
+/-! ### A pure invention: nothing is lost -/
+
+section Pure
+
+variable {V W : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [NormedAddCommGroup W] [InnerProductSpace ℝ W]
+
+/-- **T1 (beyond the target: pure invention).** Let the outputs form a real inner-product
+space and let the unit output direction `w` be orthogonal to the range of the box Jacobian
+`J`. Then the Fisher form of the ripple Jacobian is the box's plus a rank-one term:
+`xᵀ F_emu x = xᵀ F_box x + M² ⟪e, x⟫²` for every `x`, i.e. `F_emu = F_box + M² e eᵀ`. The
+emulator keeps all the information of the box and adds invented information along `e`. -/
+theorem fisherForm_rippleJacobian_of_orthogonal (J : V →L[ℝ] W) (e : V) {w : W}
+    (hw : ‖w‖ = 1) (hwJ : ∀ x, ⟪J x, w⟫_ℝ = 0) (M : ℝ) (x : V) :
+    fisherForm (rippleJacobian J e w M) x = fisherForm J x + (M * ⟪e, x⟫_ℝ) ^ 2 := by
+  rw [fisherForm_apply, fisherForm_apply, rippleJacobian_apply, norm_add_sq_real,
+    inner_smul_right, hwJ x, norm_smul, hw, Real.norm_eq_abs, mul_one, sq_abs]
+  ring
+
+/-- **T1 (beyond the target: a pure invention is never LOST).** Under the hypotheses of
+`fisherForm_rippleJacobian_of_orthogonal` and for `0 < c ≤ 1` (any `τ`), the ripple Jacobian
+is not LOST against the box: `F_box ⪯ F_emu ⪯ F_emu / c + I/τ²`. Together with
+`invented_rippleJacobian` this gives an emulator that fails the INVENTED half of the
+structural test and only that half. -/
+theorem not_lost_rippleJacobian_of_orthogonal (J : V →L[ℝ] W) (e : V) {w : W}
+    (hw : ‖w‖ = 1) (hwJ : ∀ x, ⟪J x, w⟫_ℝ = 0) (M : ℝ) {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1)
+    (τ : ℝ) :
+    ¬ Lost c τ (fisherForm (rippleJacobian J e w M)) (fisherForm J) := by
+  rw [not_lost_iff]
+  intro x
+  rw [fisherForm_rippleJacobian_of_orthogonal J e hw hwJ M x]
+  have h1 : 0 ≤ fisherForm J x := fisherForm_nonneg J x
+  have h2 : 0 ≤ (M * ⟪e, x⟫_ℝ) ^ 2 := sq_nonneg _
+  have h3 : 0 ≤ ‖x‖ ^ 2 / τ ^ 2 := by positivity
+  have h4 : fisherForm J x + (M * ⟪e, x⟫_ℝ) ^ 2
+      ≤ (fisherForm J x + (M * ⟪e, x⟫_ℝ) ^ 2) / c := by
+    rw [le_div_iff₀ hc]
+    nlinarith
+  linarith
+
+/-- Non-vacuity: on Euclidean `ℝ²` with outputs in Euclidean `ℝ²`, the box Jacobian
+`x ↦ (x 0, 0)` is flat along the second basis vector `e` and its range is orthogonal to
+`w = e`. The ripple Jacobian with slope `3` is INVENTED and not LOST for the pre-registered
+constants. -/
+example :
+    Invented cPre τPre
+        (fisherForm (rippleJacobian
+          ((EuclideanSpace.proj (0 : Fin 2)).smulRight
+            (EuclideanSpace.single (0 : Fin 2) (1 : ℝ)))
+          (EuclideanSpace.single (1 : Fin 2) (1 : ℝ))
+          (EuclideanSpace.single (1 : Fin 2) (1 : ℝ)) 3))
+        (fisherForm ((EuclideanSpace.proj (0 : Fin 2)).smulRight
+          (EuclideanSpace.single (0 : Fin 2) (1 : ℝ)) :
+            EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2))) ∧
+      ¬ Lost cPre τPre
+        (fisherForm (rippleJacobian
+          ((EuclideanSpace.proj (0 : Fin 2)).smulRight
+            (EuclideanSpace.single (0 : Fin 2) (1 : ℝ)))
+          (EuclideanSpace.single (1 : Fin 2) (1 : ℝ))
+          (EuclideanSpace.single (1 : Fin 2) (1 : ℝ)) 3))
+        (fisherForm ((EuclideanSpace.proj (0 : Fin 2)).smulRight
+          (EuclideanSpace.single (0 : Fin 2) (1 : ℝ)) :
+            EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2))) := by
+  refine ⟨invented_rippleJacobian_pre (by simp) (by simp) (by simp), ?_⟩
+  exact not_lost_rippleJacobian_of_orthogonal _ _ (by simp)
+    (fun x => by simp [inner_smul_left, EuclideanSpace.inner_single_left]) 3 cPre_pos
+    cPre_lt_one.le τPre
+
+end Pure
 
 end EmuGates.Counterexample
