@@ -1,0 +1,997 @@
+/-
+# EmuGates.EigenBridge — the reported Fisher error is an eigenvalue statistic
+
+The pre-registration reports
+
+> Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised eigenvalues of
+> (F_emu + I/τ², F_box + I/τ²).
+
+`EmuGates.Basic` states "`E_F ≤ t`" in another way, through the generalised Rayleigh quotient:
+the predicate `FisherErrLe τ qe qb t` says that
+`|½ ln (xᵀ(F_emu + I/τ²)x / xᵀ(F_box + I/τ²)x)| ≤ t` for every nonzero `x`. `Basic` takes the
+classical Courant–Fischer identification of the two as a definition and does not prove it.
+This file proves it, so that the predicate of `Basic` (and every theorem stated with it) is a
+statement about the eigenvalue statistic that the pre-registration reports.
+
+Conventions.
+
+* Matrices are real, indexed by a finite type `n` (the parameters, or the free ones).
+* Quadratic forms `matForm F x = xᵀ F x` live on `EuclideanSpace ℝ n`, so `‖x‖` is the Euclidean
+  norm. The eigen-equation is stated for coordinate vectors `v : n → ℝ`, the type on which
+  `Matrix.mulVec` (`*ᵥ`) acts.
+* A generalised eigenvalue of a pencil `(A, B)` is a real `μ` for which some nonzero `v` has
+  `A v = μ B v` (`IsGenEigenvalue`). `μ` is the `λ` of the pre-registration (`λ` is a reserved
+  word in Lean).
+* "Positive semidefinite" is Mathlib's `Matrix.PosSemidef`; for a real matrix it says: symmetric,
+  with a nonnegative quadratic form (`posSemidef_iff_isSymm_and_matForm_nonneg`).
+
+Main results. Throughout, `Fe`, `Fb` are positive semidefinite, `0 < τ`, and the pencil is
+`(A, B) = (Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)`.
+
+* **EB1** `fisherErrLe_iff_forall_isGenEigenvalue` (headline): `FisherErrLe τ (matForm Fe)
+  (matForm Fb) t` holds iff every generalised eigenvalue `μ` of `(A, B)` has `|½ ln μ| ≤ t`.
+  Pre-registered instance `τ = τPre`: `fisherErrLe_iff_forall_isGenEigenvalue_pre`. Without
+  logarithms (`exp (−2t) ≤ μ ≤ exp (2t)`): `fisherErrLe_iff_forall_isGenEigenvalue_exp`.
+  Every such `μ` is positive: `isGenEigenvalue_reg_pos`.
+* **EB2** `forall_abs_half_log_rayleigh_le_iff`: the same equivalence for an arbitrary pair of
+  positive definite matrices.
+* **EB3** `exists_extreme_genEigenvalues`, `exists_isLeast_isGreatest_genEigenvalue`,
+  `exists_extreme_genEigenvalues_reg` (Courant–Fischer for the two extremes): for a nonempty
+  index type the Rayleigh quotient attains its minimum and its maximum over nonzero vectors, and
+  these are the smallest and the largest generalised eigenvalue.
+* **EB4** `isGreatest_fisherErr`: the number `fisherErr τ Fe Fb` (the supremum of `|½ ln μ|` over
+  the generalised eigenvalues) is attained, so `E_F` really is a maximum over a nonempty set.
+  **EB5** `isGreatest_fisherErr_rayleigh`: the same number is the maximum of `|½ ln R(x)|` over
+  nonzero `x`. Hence `fisherErrLe_iff_fisherErr_le`: `FisherErrLe τ … t ↔ fisherErr τ Fe Fb ≤ t`,
+  and `fisherErr_eq_max`: `E_F = max (½ ln μ_max, −½ ln μ_min)`.
+* **EB6** `finite_genEigenvalues_reg`, `ncard_genEigenvalues_reg_le`: there are finitely many
+  generalised eigenvalues, at most as many as parameters.
+* **EB7** `fisherErrLe_diagonal_iff` and the 2×2 example `isGenEigenvalue_ex_iff`,
+  `fisherErrLe_ex_iff`, `fisherErr_ex`: for diagonal Fisher matrices the generalised eigenvalues
+  can be read off, `(a i + 1/τ²) / (b i + 1/τ²)`.
+* **EB8** `fisherErrLe_fisherForm_iff_forall_isGenEigenvalue`: the headline for Fisher matrices
+  `F = JᵀJ` given by Jacobians (no positivity hypothesis is left).
+* **EB9** `isGenEigenvalue_of_complex`: a complex eigenpair of a real symmetric / positive
+  definite pencil has a real eigenvalue, which is a generalised eigenvalue in the real sense used
+  here. So nothing is lost by taking `μ` and `v` real.
+
+What this file does not prove: that any emulator has a small `E_F`. It only identifies two ways
+of writing the same reported statistic.
+-/
+import EmuGates.Basic
+
+noncomputable section
+
+namespace EmuGates.EigenBridge
+
+open Matrix
+
+variable {n : Type*} [Fintype n]
+
+/-! ## Generalised eigenvalues of a matrix pencil -/
+
+/-- `μ` is a **generalised eigenvalue** of the pencil `(A, B)`: a real number for which some
+nonzero vector `v` has `A v = μ B v`. The eigen-equation is stated for coordinate vectors
+`v : n → ℝ`, the type on which `Matrix.mulVec` (`*ᵥ`) acts. -/
+def IsGenEigenvalue (A B : Matrix n n ℝ) (μ : ℝ) : Prop :=
+  ∃ v : n → ℝ, v ≠ 0 ∧ A *ᵥ v = μ • (B *ᵥ v)
+
+/-- The characteristic equation of a pencil: `μ` is a generalised eigenvalue of `(A, B)` iff
+`det (A − μ B) = 0`. -/
+theorem isGenEigenvalue_iff_det [DecidableEq n] (A B : Matrix n n ℝ) (μ : ℝ) :
+    IsGenEigenvalue A B μ ↔ (A - μ • B).det = 0 := by
+  rw [← Matrix.exists_mulVec_eq_zero_iff]
+  simp only [IsGenEigenvalue, Matrix.sub_mulVec, Matrix.smul_mulVec, sub_eq_zero]
+
+/-- With no coordinates there is no nonzero vector, hence no generalised eigenvalue. -/
+theorem not_isGenEigenvalue_of_isEmpty [IsEmpty n] (A B : Matrix n n ℝ) (μ : ℝ) :
+    ¬ IsGenEigenvalue A B μ := by
+  rintro ⟨v, hv, -⟩
+  exact hv (Subsingleton.elim v 0)
+
+/-- When `B` is invertible, the generalised eigenvalues of `(A, B)` are exactly the eigenvalues
+(in the sense of Mathlib's `Module.End.HasEigenvalue`) of the matrix `B⁻¹ A`. -/
+theorem isGenEigenvalue_iff_hasEigenvalue [DecidableEq n] (A : Matrix n n ℝ) {B : Matrix n n ℝ}
+    (hB : IsUnit B.det) (μ : ℝ) :
+    IsGenEigenvalue A B μ ↔ Module.End.HasEigenvalue (Matrix.toLin' (B⁻¹ * A)) μ := by
+  constructor
+  · rintro ⟨v, hv, h⟩
+    refine Module.End.hasEigenvalue_of_hasEigenvector
+      (Module.End.hasEigenvector_iff.mpr ⟨Module.End.mem_eigenspace_iff.mpr ?_, hv⟩)
+    rw [Matrix.toLin'_apply, ← Matrix.mulVec_mulVec, h, Matrix.mulVec_smul, Matrix.mulVec_mulVec,
+      Matrix.nonsing_inv_mul B hB, Matrix.one_mulVec]
+  · intro h
+    obtain ⟨v, hv⟩ := h.exists_hasEigenvector
+    obtain ⟨hmem, hv0⟩ := Module.End.hasEigenvector_iff.mp hv
+    rw [Module.End.mem_eigenspace_iff, Matrix.toLin'_apply] at hmem
+    refine ⟨v, hv0, ?_⟩
+    have h1 := congrArg (fun w => B *ᵥ w) hmem
+    simp only [Matrix.mulVec_mulVec, Matrix.mulVec_smul] at h1
+    rwa [← Matrix.mul_assoc, Matrix.mul_nonsing_inv B hB, Matrix.one_mul] at h1
+
+/-- A pencil `(A, B)` with `B` invertible has finitely many generalised eigenvalues. -/
+theorem finite_setOf_isGenEigenvalue [DecidableEq n] (A : Matrix n n ℝ) {B : Matrix n n ℝ}
+    (hB : IsUnit B.det) : {μ : ℝ | IsGenEigenvalue A B μ}.Finite :=
+  (Module.End.finite_hasEigenvalue (Matrix.toLin' (B⁻¹ * A))).subset
+    fun μ hμ => (isGenEigenvalue_iff_hasEigenvalue A hB μ).mp hμ
+
+/-- A pencil `(A, B)` with `B` invertible has at most `card n` generalised eigenvalues
+(eigenvectors for distinct eigenvalues are linearly independent). -/
+theorem ncard_setOf_isGenEigenvalue_le [DecidableEq n] (A : Matrix n n ℝ) {B : Matrix n n ℝ}
+    (hB : IsUnit B.det) : {μ : ℝ | IsGenEigenvalue A B μ}.ncard ≤ Fintype.card n := by
+  set f : Module.End ℝ (n → ℝ) := Matrix.toLin' (B⁻¹ * A) with hf
+  have hS : {μ : ℝ | IsGenEigenvalue A B μ} = {μ | f.HasEigenvalue μ} := by
+    ext μ
+    exact isGenEigenvalue_iff_hasEigenvalue A hB μ
+  rw [hS]
+  have hfin : {μ | f.HasEigenvalue μ}.Finite := Module.End.finite_hasEigenvalue f
+  have : Fintype {μ | f.HasEigenvalue μ} := hfin.fintype
+  choose xs hxs using fun μ : {μ | f.HasEigenvalue μ} => μ.2.exists_hasEigenvector
+  have hli := Module.End.eigenvectors_linearIndependent f {μ | f.HasEigenvalue μ} xs hxs
+  have hcard := hli.fintype_card_le_finrank
+  rw [Module.finrank_fintype_fun_eq_card] at hcard
+  rwa [← Nat.card_coe_set_eq, Nat.card_eq_fintype_card]
+
+/-! ## Quadratic forms of matrices -/
+
+/-- `xᵀ x = ‖x‖²` for the Euclidean norm. -/
+theorem ofLp_dotProduct_self (x : EuclideanSpace ℝ n) : x.ofLp ⬝ᵥ x.ofLp = ‖x‖ ^ 2 := by
+  rw [EuclideanSpace.real_norm_sq_eq]
+  simp [dotProduct, sq]
+
+/-- The quadratic form of the matrix `F + (1/τ²) • 1` is `regForm τ (matForm F)`, the quadratic
+form "of `F + I/τ²`" of `EmuGates.Basic`: `xᵀ F x + ‖x‖² / τ²`. -/
+theorem matForm_add_smul_one [DecidableEq n] (τ : ℝ) (F : Matrix n n ℝ)
+    (x : EuclideanSpace ℝ n) :
+    matForm (F + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) x = regForm τ (matForm F) x := by
+  simp only [matForm, regForm, Matrix.add_mulVec, dotProduct_add, Matrix.smul_mulVec,
+    Matrix.one_mulVec, dotProduct_smul, ofLp_dotProduct_self, smul_eq_mul]
+  ring
+
+theorem continuous_matForm (M : Matrix n n ℝ) : Continuous (matForm M) := by
+  unfold matForm
+  fun_prop
+
+/-- A quadratic form is homogeneous of degree two. -/
+theorem matForm_smul (M : Matrix n n ℝ) (c : ℝ) (x : EuclideanSpace ℝ n) :
+    matForm M (c • x) = c ^ 2 * matForm M x := by
+  simp only [matForm, WithLp.ofLp_smul, Matrix.mulVec_smul, dotProduct_smul, smul_dotProduct,
+    smul_eq_mul]
+  ring
+
+theorem matForm_neg (M : Matrix n n ℝ) (x : EuclideanSpace ℝ n) :
+    matForm (-M) x = -matForm M x := by
+  simp only [matForm, Matrix.neg_mulVec, dotProduct_neg]
+
+/-- The quadratic form of a positive definite matrix is positive at every nonzero vector. -/
+theorem matForm_pos {B : Matrix n n ℝ} (hB : B.PosDef) {x : EuclideanSpace ℝ n} (hx : x ≠ 0) :
+    0 < matForm B x := by
+  have h := hB.dotProduct_mulVec_pos (x := x.ofLp) (by simpa using hx)
+  rwa [star_trivial] at h
+
+/-- What the hypothesis `F.PosSemidef` says for a real matrix: `F` is symmetric and its
+quadratic form is nonnegative. -/
+theorem posSemidef_iff_isSymm_and_matForm_nonneg (F : Matrix n n ℝ) :
+    F.PosSemidef ↔ F.IsSymm ∧ ∀ x : EuclideanSpace ℝ n, 0 ≤ matForm F x := by
+  rw [posSemidef_iff_dotProduct_mulVec, isHermitian_iff_isSymm]
+  refine and_congr_right fun _ => ⟨fun h x => ?_, fun h v => ?_⟩
+  · have h1 := h x.ofLp
+    rwa [star_trivial] at h1
+  · have h1 := h (WithLp.toLp 2 v)
+    rwa [star_trivial]
+
+omit [Fintype n] in
+/-- For positive semidefinite `F` and `τ > 0` the regularised matrix `F + (1/τ²) • 1` is positive
+definite. -/
+theorem posDef_add_smul_one [DecidableEq n] {τ : ℝ} (hτ : 0 < τ) {F : Matrix n n ℝ}
+    (hF : F.PosSemidef) : (F + (1 / τ ^ 2) • (1 : Matrix n n ℝ)).PosDef :=
+  PosDef.posSemidef_add hF (PosDef.one.smul (by positivity))
+
+/-! ## Concrete data for the non-vacuity examples
+
+Box: `F_box = diag(1/τ², 0)`. The first parameter is constrained to exactly one range width
+(`σ_box = τ`), the second is an exact null. Emulator: `F_emu = diag(3/τ², 0)`, three times the
+information on the first parameter and none on the null. The regularised pencil is
+`(diag(4/τ², 1/τ²), diag(2/τ², 1/τ²))`, with generalised eigenvalues `2` and `1`
+(`isGenEigenvalue_ex_iff`), so `E_F = ½ ln 2` (`fisherErr_ex`). -/
+
+/-- Example box Fisher matrix `diag(1/τ², 0)`. -/
+def exBox (τ : ℝ) : Matrix (Fin 2) (Fin 2) ℝ := diagonal ![1 / τ ^ 2, 0]
+
+/-- Example emulator Fisher matrix `diag(3/τ², 0)`. -/
+def exEmu (τ : ℝ) : Matrix (Fin 2) (Fin 2) ℝ := diagonal ![3 / τ ^ 2, 0]
+
+theorem exBox_nonneg (τ : ℝ) (i : Fin 2) : 0 ≤ (![1 / τ ^ 2, 0] : Fin 2 → ℝ) i := by
+  fin_cases i
+  · show (0 : ℝ) ≤ 1 / τ ^ 2
+    positivity
+  · exact le_rfl
+
+theorem exEmu_nonneg (τ : ℝ) (i : Fin 2) : 0 ≤ (![3 / τ ^ 2, 0] : Fin 2 → ℝ) i := by
+  fin_cases i
+  · show (0 : ℝ) ≤ 3 / τ ^ 2
+    positivity
+  · exact le_rfl
+
+theorem exBox_posSemidef (τ : ℝ) : (exBox τ).PosSemidef :=
+  PosSemidef.diagonal (exBox_nonneg τ)
+
+theorem exEmu_posSemidef (τ : ℝ) : (exEmu τ).PosSemidef :=
+  PosSemidef.diagonal (exEmu_nonneg τ)
+
+/-! ## The generalised Rayleigh quotient
+
+For a pencil `(A, B)` with `B` positive definite the generalised Rayleigh quotient of a nonzero
+`x` is `R(x) = xᵀ A x / xᵀ B x`, written `matForm A x / matForm B x`. -/
+
+/-- The Rayleigh quotient does not change when the vector is rescaled. -/
+theorem rayleigh_smul (A B : Matrix n n ℝ) {c : ℝ} (hc : c ≠ 0) (x : EuclideanSpace ℝ n) :
+    matForm A (c • x) / matForm B (c • x) = matForm A x / matForm B x := by
+  rw [matForm_smul, matForm_smul]
+  exact mul_div_mul_left _ _ (pow_ne_zero 2 hc)
+
+/-- At a generalised eigenvector the Rayleigh quotient equals the eigenvalue. -/
+theorem rayleigh_eq_of_eigen {A B : Matrix n n ℝ} (hB : B.PosDef) {μ : ℝ} {v : n → ℝ}
+    (hv : v ≠ 0) (h : A *ᵥ v = μ • (B *ᵥ v)) :
+    matForm A (WithLp.toLp 2 v) / matForm B (WithLp.toLp 2 v) = μ := by
+  have hx : (WithLp.toLp 2 v : EuclideanSpace ℝ n) ≠ 0 := by simpa using hv
+  rw [div_eq_iff (matForm_pos hB hx).ne']
+  simp only [matForm, h, dotProduct_smul, smul_eq_mul]
+
+/-- Every generalised eigenvalue of `(A, B)`, `B` positive definite, is a value of the Rayleigh
+quotient at a nonzero vector. -/
+theorem IsGenEigenvalue.exists_rayleigh_eq {A B : Matrix n n ℝ} {μ : ℝ}
+    (h : IsGenEigenvalue A B μ) (hB : B.PosDef) :
+    ∃ x : EuclideanSpace ℝ n, x ≠ 0 ∧ matForm A x / matForm B x = μ := by
+  obtain ⟨v, hv, hv'⟩ := h
+  exact ⟨WithLp.toLp 2 v, by simpa using hv, rayleigh_eq_of_eigen hB hv hv'⟩
+
+/-- Every generalised eigenvalue of a pencil of two positive definite matrices is positive. -/
+theorem IsGenEigenvalue.pos {A B : Matrix n n ℝ} {μ : ℝ} (h : IsGenEigenvalue A B μ)
+    (hA : A.PosDef) (hB : B.PosDef) : 0 < μ := by
+  obtain ⟨x, hx, rfl⟩ := h.exists_rayleigh_eq hB
+  exact div_pos (matForm_pos hA hx) (matForm_pos hB hx)
+
+/-! ## Courant–Fischer for the two extreme generalised eigenvalues -/
+
+/-- **Courant–Fischer, top end.** For a real symmetric `A` and a positive definite `B` on a
+nonempty index type, the generalised Rayleigh quotient `xᵀAx / xᵀBx` has a maximum over nonzero
+`x`, and that maximum is a generalised eigenvalue of the pencil `(A, B)`.
+
+Proof. The quotient is continuous on the unit sphere, which is compact, so it attains a maximum
+`M` there at some `x₀`; by homogeneity `M` bounds the quotient at every nonzero vector. Then
+`N = M • B − A` is positive semidefinite and `x₀ᵀ N x₀ = 0`, which forces `N x₀ = 0`, that is
+`A x₀ = M B x₀`. -/
+theorem exists_isGenEigenvalue_forall_rayleigh_le [Nonempty n] {A B : Matrix n n ℝ}
+    (hA : A.IsSymm) (hB : B.PosDef) :
+    ∃ μ, IsGenEigenvalue A B μ ∧
+      ∀ x : EuclideanSpace ℝ n, x ≠ 0 → matForm A x / matForm B x ≤ μ := by
+  -- the Rayleigh quotient attains its maximum on the (compact, nonempty) unit sphere
+  have hne : ∀ x ∈ Metric.sphere (0 : EuclideanSpace ℝ n) 1, x ≠ 0 := by
+    intro x hx h0
+    simp [h0] at hx
+  obtain ⟨x₀, hx₀, hmax⟩ := (isCompact_sphere (0 : EuclideanSpace ℝ n) 1).exists_isMaxOn
+    (NormedSpace.sphere_nonempty.mpr zero_le_one)
+    (f := fun x => matForm A x / matForm B x)
+    ((continuous_matForm A).continuousOn.div (continuous_matForm B).continuousOn
+      (fun x hx => (matForm_pos hB (hne x hx)).ne'))
+  have hx₀0 : x₀ ≠ 0 := hne x₀ hx₀
+  set M : ℝ := matForm A x₀ / matForm B x₀ with hM
+  -- by homogeneity, the maximum over the sphere is the maximum over all nonzero vectors
+  have hle : ∀ x : EuclideanSpace ℝ n, x ≠ 0 → matForm A x / matForm B x ≤ M := by
+    intro x hx
+    have hnx : ‖x‖ ≠ 0 := norm_ne_zero_iff.mpr hx
+    have hmem : (‖x‖⁻¹ • x) ∈ Metric.sphere (0 : EuclideanSpace ℝ n) 1 := by
+      simp [norm_smul, hnx]
+    have h : matForm A (‖x‖⁻¹ • x) / matForm B (‖x‖⁻¹ • x) ≤ M := hmax hmem
+    rwa [rayleigh_smul A B (inv_ne_zero hnx)] at h
+  refine ⟨M, ?_, hle⟩
+  -- `N = M • B - A` is positive semidefinite and its form vanishes at `x₀`, hence `N x₀ = 0`
+  have hform : ∀ v : n → ℝ, v ⬝ᵥ (M • B - A) *ᵥ v
+      = M * matForm B (WithLp.toLp 2 v) - matForm A (WithLp.toLp 2 v) := by
+    intro v
+    simp only [matForm, Matrix.sub_mulVec, Matrix.smul_mulVec, dotProduct_sub, dotProduct_smul,
+      smul_eq_mul]
+  have hN : (M • B - A).PosSemidef := by
+    refine PosSemidef.of_dotProduct_mulVec_nonneg ?_ ?_
+    · rw [Matrix.IsHermitian, Matrix.conjTranspose_sub, Matrix.conjTranspose_smul,
+        hB.isHermitian.eq, star_trivial, Matrix.conjTranspose_eq_transpose_of_trivial, hA.eq]
+    · intro v
+      rw [star_trivial, hform]
+      by_cases hv : v = 0
+      · subst hv
+        simp [matForm]
+      · have hx : (WithLp.toLp 2 v : EuclideanSpace ℝ n) ≠ 0 := by simpa using hv
+        have h1 := hle _ hx
+        rw [div_le_iff₀ (matForm_pos hB hx)] at h1
+        linarith
+  have hzero : star x₀.ofLp ⬝ᵥ (M • B - A) *ᵥ x₀.ofLp = 0 := by
+    rw [star_trivial, hform, WithLp.toLp_ofLp, hM, div_mul_cancel₀ _ (matForm_pos hB hx₀0).ne',
+      sub_self]
+  have hker := hN.dotProduct_mulVec_zero_iff.mp hzero
+  refine ⟨x₀.ofLp, by simpa using hx₀0, ?_⟩
+  rw [Matrix.sub_mulVec, Matrix.smul_mulVec, sub_eq_zero] at hker
+  exact hker.symm
+
+/-- **Courant–Fischer, bottom end.** For a real symmetric `A` and a positive definite `B` on a
+nonempty index type, the generalised Rayleigh quotient `xᵀAx / xᵀBx` has a minimum over nonzero
+`x`, and that minimum is a generalised eigenvalue of the pencil `(A, B)`. (Apply the top end
+to `−A`.) -/
+theorem exists_isGenEigenvalue_forall_le_rayleigh [Nonempty n] {A B : Matrix n n ℝ}
+    (hA : A.IsSymm) (hB : B.PosDef) :
+    ∃ μ, IsGenEigenvalue A B μ ∧
+      ∀ x : EuclideanSpace ℝ n, x ≠ 0 → μ ≤ matForm A x / matForm B x := by
+  obtain ⟨μ, ⟨v, hv, hv'⟩, hle⟩ := exists_isGenEigenvalue_forall_rayleigh_le (A := -A) hA.neg hB
+  refine ⟨-μ, ⟨v, hv, ?_⟩, fun x hx => ?_⟩
+  · rw [Matrix.neg_mulVec] at hv'
+    rw [neg_smul, ← hv', neg_neg]
+  · have h := hle x hx
+    rw [matForm_neg, neg_div] at h
+    linarith
+
+/-- **EB3 (the extreme values are attained).** For a real symmetric `A` and a positive definite
+`B` on a nonempty index type there are generalised eigenvalues `μmin ≤ μmax` of the pencil
+`(A, B)` such that `μmin ≤ xᵀAx / xᵀBx ≤ μmax` for every nonzero `x`.
+
+This is the Courant–Fischer fact that `EmuGates.Basic` uses when it replaces the pre-registered
+"E_F(θ) = max |½ ln λ| over the generalised eigenvalues of (F_emu + I/τ², F_box + I/τ²)" by a
+bound on Rayleigh quotients. -/
+theorem exists_extreme_genEigenvalues [Nonempty n] {A B : Matrix n n ℝ} (hA : A.IsSymm)
+    (hB : B.PosDef) :
+    ∃ μmin μmax : ℝ, IsGenEigenvalue A B μmin ∧ IsGenEigenvalue A B μmax ∧ μmin ≤ μmax ∧
+      ∀ x : EuclideanSpace ℝ n, x ≠ 0 →
+        μmin ≤ matForm A x / matForm B x ∧ matForm A x / matForm B x ≤ μmax := by
+  obtain ⟨μmax, hmax, hle⟩ := exists_isGenEigenvalue_forall_rayleigh_le hA hB
+  obtain ⟨μmin, hmin, hge⟩ := exists_isGenEigenvalue_forall_le_rayleigh hA hB
+  refine ⟨μmin, μmax, hmin, hmax, ?_, fun x hx => ⟨hge x hx, hle x hx⟩⟩
+  obtain ⟨x, hx, hxe⟩ := hmin.exists_rayleigh_eq hB
+  exact hxe ▸ hle x hx
+
+/-- **EB3, sharp form.** For a real symmetric `A` and a positive definite `B` on a nonempty index
+type, the pencil `(A, B)` has a smallest and a largest generalised eigenvalue, and these are the
+minimum and the maximum of the Rayleigh quotient `xᵀAx / xᵀBx` over nonzero `x`. -/
+theorem exists_isLeast_isGreatest_genEigenvalue [Nonempty n] {A B : Matrix n n ℝ}
+    (hA : A.IsSymm) (hB : B.PosDef) :
+    ∃ μmin μmax : ℝ,
+      IsLeast {μ | IsGenEigenvalue A B μ} μmin ∧ IsGreatest {μ | IsGenEigenvalue A B μ} μmax ∧
+      IsLeast ((fun x : EuclideanSpace ℝ n => matForm A x / matForm B x) '' {x | x ≠ 0}) μmin ∧
+      IsGreatest ((fun x : EuclideanSpace ℝ n => matForm A x / matForm B x) '' {x | x ≠ 0})
+        μmax := by
+  obtain ⟨μmin, μmax, hmin, hmax, -, hbd⟩ := exists_extreme_genEigenvalues hA hB
+  refine ⟨μmin, μmax, ⟨hmin, ?_⟩, ⟨hmax, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
+  · intro μ hμ
+    obtain ⟨x, hx, rfl⟩ := IsGenEigenvalue.exists_rayleigh_eq hμ hB
+    exact (hbd x hx).1
+  · intro μ hμ
+    obtain ⟨x, hx, rfl⟩ := IsGenEigenvalue.exists_rayleigh_eq hμ hB
+    exact (hbd x hx).2
+  · obtain ⟨x, hx, hxe⟩ := hmin.exists_rayleigh_eq hB
+    exact ⟨x, hx, hxe⟩
+  · rintro _ ⟨x, hx, rfl⟩
+    exact (hbd x hx).1
+  · obtain ⟨x, hx, hxe⟩ := hmax.exists_rayleigh_eq hB
+    exact ⟨x, hx, hxe⟩
+  · rintro _ ⟨x, hx, rfl⟩
+    exact (hbd x hx).2
+
+/-! ## The bridge for a pencil of two positive definite matrices -/
+
+/-- `|½ ln ·|` on an interval `[a, b]` of positive reals is largest at an endpoint. -/
+theorem abs_half_log_le_max {a r b : ℝ} (ha : 0 < a) (har : a ≤ r) (hrb : r ≤ b) :
+    |1 / 2 * Real.log r| ≤ max |1 / 2 * Real.log a| |1 / 2 * Real.log b| := by
+  have h1 : Real.log a ≤ Real.log r := Real.log_le_log ha har
+  have h2 : Real.log r ≤ Real.log b := Real.log_le_log (ha.trans_le har) hrb
+  exact abs_le_max_abs_abs (by linarith) (by linarith)
+
+/-- For positive definite `A`, `B` on a nonempty index type, the maximum of `|½ ln μ|` over the
+generalised eigenvalues `μ` of `(A, B)` exists, the maximum of `|½ ln (xᵀAx / xᵀBx)|` over
+nonzero `x` exists, and the two maxima are the same number `E`. -/
+theorem exists_isGreatest_abs_half_log [Nonempty n] {A B : Matrix n n ℝ} (hA : A.PosDef)
+    (hB : B.PosDef) :
+    ∃ E : ℝ,
+      IsGreatest ((fun μ : ℝ => |1 / 2 * Real.log μ|) '' {μ | IsGenEigenvalue A B μ}) E ∧
+      IsGreatest ((fun x : EuclideanSpace ℝ n =>
+        |1 / 2 * Real.log (matForm A x / matForm B x)|) '' {x | x ≠ 0}) E := by
+  obtain ⟨μmin, μmax, hmin, hmax, -, hbd⟩ :=
+    exists_extreme_genEigenvalues hA.isHermitian.isSymm hB
+  have hmin0 : 0 < μmin := hmin.pos hA hB
+  have hmem : ∀ μ, IsGenEigenvalue A B μ → μmin ≤ μ ∧ μ ≤ μmax := by
+    intro μ hμ
+    obtain ⟨x, hx, rfl⟩ := hμ.exists_rayleigh_eq hB
+    exact hbd x hx
+  obtain ⟨μ₀, hμ₀, hE⟩ : ∃ μ₀, IsGenEigenvalue A B μ₀ ∧
+      |1 / 2 * Real.log μ₀| = max |1 / 2 * Real.log μmin| |1 / 2 * Real.log μmax| := by
+    rcases max_choice |1 / 2 * Real.log μmin| |1 / 2 * Real.log μmax| with h | h
+    · exact ⟨μmin, hmin, h.symm⟩
+    · exact ⟨μmax, hmax, h.symm⟩
+  refine ⟨max |1 / 2 * Real.log μmin| |1 / 2 * Real.log μmax|, ⟨⟨μ₀, hμ₀, hE⟩, ?_⟩, ⟨?_, ?_⟩⟩
+  · rintro _ ⟨μ, hμ, rfl⟩
+    exact abs_half_log_le_max hmin0 (hmem μ hμ).1 (hmem μ hμ).2
+  · obtain ⟨x, hx, hxe⟩ := hμ₀.exists_rayleigh_eq hB
+    exact ⟨x, hx, by simp only [hxe, hE]⟩
+  · rintro _ ⟨x, hx, rfl⟩
+    exact abs_half_log_le_max hmin0 (hbd x hx).1 (hbd x hx).2
+
+/-- **EB2 (the bridge for a positive definite pencil).** For positive definite `A` and `B`:
+`|½ ln (xᵀAx / xᵀBx)| ≤ t` holds for every nonzero `x` if and only if `|½ ln μ| ≤ t` holds for
+every generalised eigenvalue `μ` of the pencil `(A, B)`. (For an empty index type both sides
+hold vacuously.) -/
+theorem forall_abs_half_log_rayleigh_le_iff {A B : Matrix n n ℝ} (hA : A.PosDef)
+    (hB : B.PosDef) (t : ℝ) :
+    (∀ x : EuclideanSpace ℝ n, x ≠ 0 → |1 / 2 * Real.log (matForm A x / matForm B x)| ≤ t) ↔
+      ∀ μ : ℝ, IsGenEigenvalue A B μ → |1 / 2 * Real.log μ| ≤ t := by
+  constructor
+  · intro h μ hμ
+    obtain ⟨x, hx, rfl⟩ := hμ.exists_rayleigh_eq hB
+    exact h x hx
+  · intro h x hx
+    rcases isEmpty_or_nonempty n with hn | hn
+    · exact absurd (Subsingleton.elim x 0) hx
+    · obtain ⟨E, hE, hE'⟩ := exists_isGreatest_abs_half_log hA hB
+      obtain ⟨μ, hμ, hμE⟩ := hE.1
+      calc |1 / 2 * Real.log (matForm A x / matForm B x)| ≤ E := hE'.2 ⟨x, hx, rfl⟩
+        _ = |1 / 2 * Real.log μ| := hμE.symm
+        _ ≤ t := h μ hμ
+
+/-! ## The bridge for the reported Fisher error -/
+
+/-- **EB1 (eigenvalue bridge, headline).** Let `Fe` (emulator) and `Fb` (box) be real symmetric
+positive semidefinite Fisher matrices and `τ > 0`. Then the predicate `FisherErrLe` of
+`EmuGates.Basic` (for every nonzero `x`,
+`|½ ln (xᵀ(Fe + I/τ²)x / xᵀ(Fb + I/τ²)x)| ≤ t`) holds if and only if every generalised
+eigenvalue `μ` of the pencil `(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)` satisfies `|½ ln μ| ≤ t`.
+
+So "`E_F ≤ t`" as stated in `Basic` through the Rayleigh quotient is the same statement as
+"`E_F ≤ t`" for the statistic of the pre-registration:
+
+> Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised eigenvalues of
+> (F_emu + I/τ², F_box + I/τ²).
+
+Every such `μ` is positive (`isGenEigenvalue_reg_pos`), so `Real.log μ` is a logarithm of a
+positive number. For an empty index type both sides hold vacuously.
+Changed vs target: nothing. -/
+theorem fisherErrLe_iff_forall_isGenEigenvalue [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) (t : ℝ) :
+    FisherErrLe τ (matForm Fe) (matForm Fb) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+          (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ → |1 / 2 * Real.log μ| ≤ t := by
+  rw [← forall_abs_half_log_rayleigh_le_iff (posDef_add_smul_one hτ hFe)
+    (posDef_add_smul_one hτ hFb)]
+  simp only [FisherErrLe, matForm_add_smul_one]
+
+/-- Non-vacuity of EB1: the theorem applied to the concrete 2×2 Fisher matrices
+`exEmu 1 = diag(3, 0)`, `exBox 1 = diag(1, 0)` at `τ = 1`, every hypothesis discharged. -/
+example (t : ℝ) :
+    FisherErrLe 1 (matForm (exEmu 1)) (matForm (exBox 1)) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (exEmu 1 + (1 / (1 : ℝ) ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+          (exBox 1 + (1 / (1 : ℝ) ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ →
+        |1 / 2 * Real.log μ| ≤ t :=
+  fisherErrLe_iff_forall_isGenEigenvalue one_pos (exEmu_posSemidef 1) (exBox_posSemidef 1) t
+
+/-- **EB1, pre-registered instance** `τ = τPre = ln 1.5`: for positive semidefinite `Fe`, `Fb`,
+`FisherErrLe τPre (matForm Fe) (matForm Fb) t` holds iff every generalised eigenvalue `μ` of
+`(Fe + (1/τPre²) • 1, Fb + (1/τPre²) • 1)` satisfies `|½ ln μ| ≤ t`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)" with "Thresholds: σ_f = τ = ln 1.5". -/
+theorem fisherErrLe_iff_forall_isGenEigenvalue_pre [DecidableEq n] {Fe Fb : Matrix n n ℝ}
+    (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) (t : ℝ) :
+    FisherErrLe τPre (matForm Fe) (matForm Fb) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (Fe + (1 / τPre ^ 2) • (1 : Matrix n n ℝ))
+          (Fb + (1 / τPre ^ 2) • (1 : Matrix n n ℝ)) μ → |1 / 2 * Real.log μ| ≤ t :=
+  fisherErrLe_iff_forall_isGenEigenvalue τPre_pos hFe hFb t
+
+/-- Non-vacuity of the pre-registered instance on the concrete 2×2 example. -/
+example (t : ℝ) :
+    FisherErrLe τPre (matForm (exEmu τPre)) (matForm (exBox τPre)) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (exEmu τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+          (exBox τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ →
+        |1 / 2 * Real.log μ| ≤ t :=
+  fisherErrLe_iff_forall_isGenEigenvalue_pre (exEmu_posSemidef τPre) (exBox_posSemidef τPre) t
+
+/-- Every generalised eigenvalue of the regularised pencil `(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)`
+is positive. So the logarithm in "`|½ ln λ|`" is always taken of a positive number. -/
+theorem isGenEigenvalue_reg_pos [DecidableEq n] {τ : ℝ} (hτ : 0 < τ) {Fe Fb : Matrix n n ℝ}
+    (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) {μ : ℝ}
+    (h : IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+      (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ) : 0 < μ :=
+  h.pos (posDef_add_smul_one hτ hFe) (posDef_add_smul_one hτ hFb)
+
+/-- For positive `μ`: `|½ ln μ| ≤ t` iff `exp (−2t) ≤ μ ≤ exp (2t)`. -/
+theorem abs_half_log_le_iff {μ : ℝ} (hμ : 0 < μ) (t : ℝ) :
+    |1 / 2 * Real.log μ| ≤ t ↔ Real.exp (-(2 * t)) ≤ μ ∧ μ ≤ Real.exp (2 * t) := by
+  rw [abs_le, ← Real.le_log_iff_exp_le hμ, ← Real.log_le_iff_le_exp hμ]
+  constructor <;> rintro ⟨h1, h2⟩ <;> constructor <;> linarith
+
+/-- **EB1 without logarithms.** For positive semidefinite `Fe`, `Fb` and `τ > 0`:
+`FisherErrLe τ (matForm Fe) (matForm Fb) t` holds iff every generalised eigenvalue of
+`(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)` lies in `[exp (−2t), exp (2t)]`. This form of the headline
+contains no logarithm of the eigenvalue, hence no convention about logarithms of nonpositive
+numbers. Pre-registration: "E_F(θ) = max |½ ln λ| over the generalised eigenvalues of
+(F_emu + I/τ², F_box + I/τ²)". -/
+theorem fisherErrLe_iff_forall_isGenEigenvalue_exp [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) (t : ℝ) :
+    FisherErrLe τ (matForm Fe) (matForm Fb) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+          (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ →
+        Real.exp (-(2 * t)) ≤ μ ∧ μ ≤ Real.exp (2 * t) := by
+  rw [fisherErrLe_iff_forall_isGenEigenvalue hτ hFe hFb]
+  exact forall₂_congr fun μ hμ => abs_half_log_le_iff (isGenEigenvalue_reg_pos hτ hFe hFb hμ) t
+
+/-- **EB3 for the regularised pencil.** For positive semidefinite `Fe`, `Fb`, `τ > 0` and a
+nonempty index type, the pencil `(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)` has generalised
+eigenvalues `0 < μmin ≤ μmax` such that every regularised Rayleigh quotient
+`xᵀ(Fe + I/τ²)x / xᵀ(Fb + I/τ²)x`, `x ≠ 0`, lies in `[μmin, μmax]`.
+
+Pre-registration: "E_F(θ) = max |½ ln λ| over the generalised eigenvalues of
+(F_emu + I/τ², F_box + I/τ²)". -/
+theorem exists_extreme_genEigenvalues_reg [Nonempty n] [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) :
+    ∃ μmin μmax : ℝ,
+      IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+        (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μmin ∧
+      IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+        (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μmax ∧
+      0 < μmin ∧ μmin ≤ μmax ∧
+      ∀ x : EuclideanSpace ℝ n, x ≠ 0 →
+        μmin ≤ regForm τ (matForm Fe) x / regForm τ (matForm Fb) x ∧
+          regForm τ (matForm Fe) x / regForm τ (matForm Fb) x ≤ μmax := by
+  have hA := posDef_add_smul_one hτ hFe
+  have hB := posDef_add_smul_one hτ hFb
+  obtain ⟨μmin, μmax, hmin, hmax, hle, hbd⟩ :=
+    exists_extreme_genEigenvalues hA.isHermitian.isSymm hB
+  refine ⟨μmin, μmax, hmin, hmax, hmin.pos hA hB, hle, fun x hx => ?_⟩
+  simpa only [matForm_add_smul_one] using hbd x hx
+
+/-- Non-vacuity of EB3 at the pre-registered `τ` on the concrete 2×2 example. -/
+example :
+    ∃ μmin μmax : ℝ,
+      IsGenEigenvalue (exEmu τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+        (exBox τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μmin ∧
+      IsGenEigenvalue (exEmu τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+        (exBox τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μmax ∧
+      0 < μmin ∧ μmin ≤ μmax ∧
+      ∀ x : EuclideanSpace ℝ (Fin 2), x ≠ 0 →
+        μmin ≤ regForm τPre (matForm (exEmu τPre)) x / regForm τPre (matForm (exBox τPre)) x ∧
+          regForm τPre (matForm (exEmu τPre)) x / regForm τPre (matForm (exBox τPre)) x
+            ≤ μmax :=
+  exists_extreme_genEigenvalues_reg τPre_pos (exEmu_posSemidef τPre) (exBox_posSemidef τPre)
+
+/-! ## `E_F` as a number -/
+
+/-- The reported Fisher error as a real number: the supremum of `|½ ln μ|` over the generalised
+eigenvalues `μ` of the pencil `(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)`.
+
+`isGreatest_fisherErr` shows that for positive semidefinite `Fe`, `Fb`, `τ > 0` and a nonempty
+index type this supremum is attained, so it is the pre-registered
+"E_F(θ) = max |½ ln λ| over the generalised eigenvalues of (F_emu + I/τ², F_box + I/τ²)".
+Outside these hypotheses (for instance for an empty index type, where there is no generalised
+eigenvalue and Lean's `sSup ∅` is `0`) the value carries no meaning; every theorem about
+`fisherErr` below assumes them. -/
+def fisherErr [DecidableEq n] (τ : ℝ) (Fe Fb : Matrix n n ℝ) : ℝ :=
+  sSup ((fun μ : ℝ => |1 / 2 * Real.log μ|) ''
+    {μ | IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+      (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ})
+
+/-- **EB4 (`E_F` is a maximum).** For positive semidefinite `Fe`, `Fb`, `τ > 0` and a nonempty
+index type, `fisherErr τ Fe Fb` is the greatest element of the set of values `|½ ln μ|`, `μ` a
+generalised eigenvalue of `(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)`: the set is nonempty and the
+maximum is attained at some generalised eigenvalue.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)". -/
+theorem isGreatest_fisherErr [Nonempty n] [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) :
+    IsGreatest ((fun μ : ℝ => |1 / 2 * Real.log μ|) ''
+      {μ | IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+        (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ}) (fisherErr τ Fe Fb) := by
+  obtain ⟨E, hE, -⟩ := exists_isGreatest_abs_half_log (posDef_add_smul_one hτ hFe)
+    (posDef_add_smul_one hτ hFb)
+  rw [fisherErr, hE.csSup_eq]
+  exact hE
+
+/-- **EB5 (`E_F` is the maximum of `|½ ln R|`).** For positive semidefinite `Fe`, `Fb`, `τ > 0`
+and a nonempty index type, `fisherErr τ Fe Fb` (the maximum of `|½ ln μ|` over the generalised
+eigenvalues) is also the greatest element of the set of values
+`|½ ln (xᵀ(Fe + I/τ²)x / xᵀ(Fb + I/τ²)x)|`, `x ≠ 0`. In particular it is the supremum of
+`|½ ln R|` over all nonzero directions, and that supremum is attained.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)". -/
+theorem isGreatest_fisherErr_rayleigh [Nonempty n] [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) :
+    IsGreatest ((fun x : EuclideanSpace ℝ n =>
+      |1 / 2 * Real.log (regForm τ (matForm Fe) x / regForm τ (matForm Fb) x)|) '' {x | x ≠ 0})
+      (fisherErr τ Fe Fb) := by
+  obtain ⟨E, hE, hE'⟩ := exists_isGreatest_abs_half_log (posDef_add_smul_one hτ hFe)
+    (posDef_add_smul_one hτ hFb)
+  rw [fisherErr, hE.csSup_eq]
+  simpa only [matForm_add_smul_one] using hE'
+
+/-- **EB5, as a threshold statement.** For positive semidefinite `Fe`, `Fb`, `τ > 0` and a
+nonempty index type: the predicate `FisherErrLe τ (matForm Fe) (matForm Fb) t` of
+`EmuGates.Basic` holds if and only if the number `fisherErr τ Fe Fb`, the pre-registered
+"max |½ ln λ| over the generalised eigenvalues of (F_emu + I/τ², F_box + I/τ²)", is at most `t`.
+(The index type must be nonempty: with no parameters `FisherErrLe` holds for every `t`, also for
+negative `t`.) -/
+theorem fisherErrLe_iff_fisherErr_le [Nonempty n] [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) (t : ℝ) :
+    FisherErrLe τ (matForm Fe) (matForm Fb) t ↔ fisherErr τ Fe Fb ≤ t := by
+  have h := isGreatest_fisherErr_rayleigh hτ hFe hFb
+  constructor
+  · intro hF
+    obtain ⟨x, hx, hxE⟩ := h.1
+    rw [← hxE]
+    exact hF x hx
+  · intro hE x hx
+    exact (h.2 ⟨x, hx, rfl⟩).trans hE
+
+/-- `fisherErr τ Fe Fb` is the least threshold `t` for which `FisherErrLe τ (matForm Fe)
+(matForm Fb) t` holds (positive semidefinite `Fe`, `Fb`, `τ > 0`, nonempty index type). -/
+theorem isLeast_fisherErrLe [Nonempty n] [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) :
+    IsLeast {t : ℝ | FisherErrLe τ (matForm Fe) (matForm Fb) t} (fisherErr τ Fe Fb) :=
+  ⟨(fisherErrLe_iff_fisherErr_le hτ hFe hFb _).mpr le_rfl,
+    fun _ ht => (fisherErrLe_iff_fisherErr_le hτ hFe hFb _).mp ht⟩
+
+/-- `E_F ≥ 0` (positive semidefinite `Fe`, `Fb`, `τ > 0`, nonempty index type). -/
+theorem fisherErr_nonneg [Nonempty n] [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) :
+    0 ≤ fisherErr τ Fe Fb := by
+  obtain ⟨μ, -, hμ⟩ := (isGreatest_fisherErr hτ hFe hFb).1
+  rw [← hμ]
+  exact abs_nonneg _
+
+/-- **`E_F` from the two extreme eigenvalues.** If `μmin` is the smallest and `μmax` the largest
+generalised eigenvalue of `(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)` (they exist by
+`exists_isLeast_isGreatest_genEigenvalue`), then `E_F = max (½ ln μmax, −½ ln μmin)`: the
+maximum in "E_F(θ) = max |½ ln λ| over the generalised eigenvalues" is taken at one of the two
+ends of the spectrum. -/
+theorem fisherErr_eq_max [Nonempty n] [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) {μmin μmax : ℝ}
+    (hmin : IsLeast {μ | IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+      (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ} μmin)
+    (hmax : IsGreatest {μ | IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+      (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ} μmax) :
+    fisherErr τ Fe Fb = max (1 / 2 * Real.log μmax) (-(1 / 2 * Real.log μmin)) := by
+  have hmin0 : 0 < μmin := isGenEigenvalue_reg_pos hτ hFe hFb hmin.1
+  have hlog : Real.log μmin ≤ Real.log μmax := Real.log_le_log hmin0 (hmin.2 hmax.1)
+  refine IsGreatest.csSup_eq ⟨?_, ?_⟩
+  · rcases le_total (-(1 / 2 * Real.log μmin)) (1 / 2 * Real.log μmax) with h | h
+    · refine ⟨μmax, hmax.1, ?_⟩
+      simp only
+      rw [max_eq_left h, abs_of_nonneg (by linarith)]
+    · refine ⟨μmin, hmin.1, ?_⟩
+      simp only
+      rw [max_eq_right h, abs_of_nonpos (by linarith)]
+  · rintro _ ⟨μ, hμ, rfl⟩
+    have hμ0 : 0 < μ := isGenEigenvalue_reg_pos hτ hFe hFb hμ
+    have h1 : Real.log μmin ≤ Real.log μ := Real.log_le_log hmin0 (hmin.2 hμ)
+    have h2 : Real.log μ ≤ Real.log μmax := Real.log_le_log hμ0 (hmax.2 hμ)
+    simp only
+    rw [abs_le]
+    constructor
+    · have h3 := le_max_right (1 / 2 * Real.log μmax) (-(1 / 2 * Real.log μmin))
+      linarith
+    · have h3 := le_max_left (1 / 2 * Real.log μmax) (-(1 / 2 * Real.log μmin))
+      linarith
+
+/-- **EB4, EB5 at the pre-registered `τ = τPre = ln 1.5`.** For positive semidefinite `Fe`, `Fb`
+on a nonempty index type, `fisherErr τPre Fe Fb` is attained at a generalised eigenvalue of
+`(Fe + (1/τPre²) • 1, Fb + (1/τPre²) • 1)`, is the maximum of `|½ ln R(x)|` over nonzero `x`,
+and `FisherErrLe τPre (matForm Fe) (matForm Fb) t ↔ fisherErr τPre Fe Fb ≤ t` for every `t`.
+
+Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
+eigenvalues of (F_emu + I/τ², F_box + I/τ²)"; "Thresholds: σ_f = τ = ln 1.5". -/
+theorem fisherErr_pre [Nonempty n] [DecidableEq n] {Fe Fb : Matrix n n ℝ}
+    (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) :
+    IsGreatest ((fun μ : ℝ => |1 / 2 * Real.log μ|) ''
+        {μ | IsGenEigenvalue (Fe + (1 / τPre ^ 2) • (1 : Matrix n n ℝ))
+          (Fb + (1 / τPre ^ 2) • (1 : Matrix n n ℝ)) μ}) (fisherErr τPre Fe Fb) ∧
+      IsGreatest ((fun x : EuclideanSpace ℝ n =>
+        |1 / 2 * Real.log (regForm τPre (matForm Fe) x / regForm τPre (matForm Fb) x)|) ''
+          {x | x ≠ 0}) (fisherErr τPre Fe Fb) ∧
+      ∀ t : ℝ, FisherErrLe τPre (matForm Fe) (matForm Fb) t ↔ fisherErr τPre Fe Fb ≤ t :=
+  ⟨isGreatest_fisherErr τPre_pos hFe hFb, isGreatest_fisherErr_rayleigh τPre_pos hFe hFb,
+    fisherErrLe_iff_fisherErr_le τPre_pos hFe hFb⟩
+
+/-! ## Finitely many generalised eigenvalues -/
+
+/-- **EB6 (finitely many).** For positive semidefinite `Fb` and `τ > 0` (and any `Fe`) the pencil
+`(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)` has finitely many generalised eigenvalues. So the
+pre-registered "max |½ ln λ| over the generalised eigenvalues of (F_emu + I/τ², F_box + I/τ²)"
+is a maximum over a finite set. -/
+theorem finite_genEigenvalues_reg [DecidableEq n] {τ : ℝ} (hτ : 0 < τ) (Fe : Matrix n n ℝ)
+    {Fb : Matrix n n ℝ} (hFb : Fb.PosSemidef) :
+    {μ : ℝ | IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+      (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ}.Finite :=
+  finite_setOf_isGenEigenvalue _
+    ((Matrix.isUnit_iff_isUnit_det _).mp (posDef_add_smul_one hτ hFb).isUnit)
+
+/-- **EB6, with a count.** The pencil `(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)` has at most `card n`
+generalised eigenvalues: at most one per parameter. -/
+theorem ncard_genEigenvalues_reg_le [DecidableEq n] {τ : ℝ} (hτ : 0 < τ) (Fe : Matrix n n ℝ)
+    {Fb : Matrix n n ℝ} (hFb : Fb.PosSemidef) :
+    {μ : ℝ | IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+      (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ}.ncard ≤ Fintype.card n :=
+  ncard_setOf_isGenEigenvalue_le _
+    ((Matrix.isUnit_iff_isUnit_det _).mp (posDef_add_smul_one hτ hFb).isUnit)
+
+/-! ## Diagonal Fisher matrices: the eigenvalues can be read off -/
+
+/-- The generalised eigenvalues of a pencil of diagonal matrices `(diag a, diag b)`, `b`
+without zero entries, are exactly the ratios `a i / b i`. -/
+theorem isGenEigenvalue_diagonal_iff [DecidableEq n] {a b : n → ℝ} (hb : ∀ i, b i ≠ 0) (μ : ℝ) :
+    IsGenEigenvalue (diagonal a) (diagonal b) μ ↔ ∃ i, μ = a i / b i := by
+  constructor
+  · rintro ⟨v, hv, h⟩
+    obtain ⟨i, hi⟩ := Function.ne_iff.mp hv
+    refine ⟨i, ?_⟩
+    have h1 := congrFun h i
+    simp only [Matrix.mulVec_diagonal, Pi.smul_apply, smul_eq_mul] at h1
+    rw [eq_div_iff (hb i)]
+    have hvi : v i ≠ 0 := by simpa using hi
+    apply mul_right_cancel₀ hvi
+    linarith
+  · rintro ⟨i, rfl⟩
+    refine ⟨Pi.single i 1, by simp, ?_⟩
+    rw [Matrix.diagonal_mulVec_single, Matrix.diagonal_mulVec_single, ← Pi.single_smul]
+    congr 1
+    simp only [mul_one, smul_eq_mul]
+    field_simp [hb i]
+
+omit [Fintype n] in
+theorem diagonal_add_smul_one [DecidableEq n] (a : n → ℝ) (c : ℝ) :
+    diagonal a + c • (1 : Matrix n n ℝ) = diagonal fun i => a i + c := by
+  rw [Matrix.smul_one_eq_diagonal, Matrix.diagonal_add]
+
+/-- **EB7 (diagonal read-off).** For diagonal Fisher matrices `Fe = diag a`, `Fb = diag b` with
+nonnegative entries and `τ > 0`, the generalised eigenvalues of the regularised pencil are the
+ratios `(a i + 1/τ²) / (b i + 1/τ²)`, so `FisherErrLe τ (matForm Fe) (matForm Fb) t` holds iff
+`|½ ln ((a i + 1/τ²) / (b i + 1/τ²))| ≤ t` for every coordinate `i`. This is the headline EB1
+applied where "the generalised eigenvalues of (F_emu + I/τ², F_box + I/τ²)" are explicit. -/
+theorem fisherErrLe_diagonal_iff [DecidableEq n] {τ : ℝ} (hτ : 0 < τ) {a b : n → ℝ}
+    (ha : ∀ i, 0 ≤ a i) (hb : ∀ i, 0 ≤ b i) (t : ℝ) :
+    FisherErrLe τ (matForm (diagonal a)) (matForm (diagonal b)) t ↔
+      ∀ i, |1 / 2 * Real.log ((a i + 1 / τ ^ 2) / (b i + 1 / τ ^ 2))| ≤ t := by
+  have hc : 0 < 1 / τ ^ 2 := by positivity
+  rw [fisherErrLe_iff_forall_isGenEigenvalue hτ (PosSemidef.diagonal ha) (PosSemidef.diagonal hb),
+    diagonal_add_smul_one, diagonal_add_smul_one]
+  have hne : ∀ i, b i + 1 / τ ^ 2 ≠ 0 := fun i => (add_pos_of_nonneg_of_pos (hb i) hc).ne'
+  constructor
+  · intro h i
+    exact h _ ((isGenEigenvalue_diagonal_iff hne _).mpr ⟨i, rfl⟩)
+  · intro h μ hμ
+    obtain ⟨i, rfl⟩ := (isGenEigenvalue_diagonal_iff hne μ).mp hμ
+    exact h i
+
+/-- The two ratios of the 2×2 example. -/
+theorem ex_ratios {τ : ℝ} (hτ : 0 < τ) :
+    (3 / τ ^ 2 + 1 / τ ^ 2) / (1 / τ ^ 2 + 1 / τ ^ 2) = 2 ∧
+      (0 + 1 / τ ^ 2) / (0 + 1 / τ ^ 2) = 1 := by
+  have hτ2 : τ ^ 2 ≠ 0 := by positivity
+  constructor
+  · field_simp
+    norm_num
+  · field_simp
+
+/-- **EB7, concrete 2×2 pencil.** For every `τ > 0`, the generalised eigenvalues of the
+regularised pencil of the example (`F_emu = diag(3/τ², 0)`, `F_box = diag(1/τ², 0)`) are exactly
+`2` and `1`. -/
+theorem isGenEigenvalue_ex_iff {τ : ℝ} (hτ : 0 < τ) (μ : ℝ) :
+    IsGenEigenvalue (exEmu τ + (1 / τ ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+      (exBox τ + (1 / τ ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ ↔ μ = 2 ∨ μ = 1 := by
+  have hc : 0 < 1 / τ ^ 2 := by positivity
+  have hne : ∀ i : Fin 2, (![1 / τ ^ 2, 0] : Fin 2 → ℝ) i + 1 / τ ^ 2 ≠ 0 :=
+    fun i => (add_pos_of_nonneg_of_pos (exBox_nonneg τ i) hc).ne'
+  rw [exEmu, exBox, diagonal_add_smul_one, diagonal_add_smul_one,
+    isGenEigenvalue_diagonal_iff hne, Fin.exists_fin_two]
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, (ex_ratios hτ).1, (ex_ratios hτ).2]
+
+/-- **EB7, concrete 2×2 example of the bridge.** For every `τ > 0` and the example
+`F_emu = diag(3/τ², 0)`, `F_box = diag(1/τ², 0)`: `FisherErrLe τ … t` holds iff `½ ln 2 ≤ t`.
+The generalised eigenvalues are `2` and `1`, and `max (|½ ln 2|, |½ ln 1|) = ½ ln 2`. -/
+theorem fisherErrLe_ex_iff {τ : ℝ} (hτ : 0 < τ) (t : ℝ) :
+    FisherErrLe τ (matForm (exEmu τ)) (matForm (exBox τ)) t ↔ 1 / 2 * Real.log 2 ≤ t := by
+  have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  rw [exEmu, exBox, fisherErrLe_diagonal_iff hτ (exEmu_nonneg τ) (exBox_nonneg τ),
+    Fin.forall_fin_two]
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, (ex_ratios hτ).1, (ex_ratios hτ).2,
+    Real.log_one, mul_zero, abs_zero]
+  rw [abs_of_pos (by positivity)]
+  exact ⟨fun h => h.1, fun h => ⟨h, le_trans (by positivity) h⟩⟩
+
+/-- **EB7, the value of `E_F` in the 2×2 example:** `E_F = ½ ln 2` for every `τ > 0`. -/
+theorem fisherErr_ex {τ : ℝ} (hτ : 0 < τ) :
+    fisherErr τ (exEmu τ) (exBox τ) = 1 / 2 * Real.log 2 := by
+  have h : ∀ t : ℝ, fisherErr τ (exEmu τ) (exBox τ) ≤ t ↔ 1 / 2 * Real.log 2 ≤ t := fun t =>
+    (fisherErrLe_iff_fisherErr_le hτ (exEmu_posSemidef τ) (exBox_posSemidef τ) t).symm.trans
+      (fisherErrLe_ex_iff hτ t)
+  exact le_antisymm ((h _).mpr le_rfl) ((h _).mp le_rfl)
+
+/-- The example at the pre-registered `τ = τPre`: the reported Fisher error is `½ ln 2`, the
+generalised eigenvalues are `2` and `1`, and the largest one is where the maximum is taken. -/
+example : fisherErr τPre (exEmu τPre) (exBox τPre) = 1 / 2 * Real.log 2 ∧
+    (∀ μ : ℝ, IsGenEigenvalue (exEmu τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+      (exBox τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ ↔ μ = 2 ∨ μ = 1) ∧
+    ∀ t : ℝ, FisherErrLe τPre (matForm (exEmu τPre)) (matForm (exBox τPre)) t ↔
+      1 / 2 * Real.log 2 ≤ t :=
+  ⟨fisherErr_ex τPre_pos, isGenEigenvalue_ex_iff τPre_pos, fisherErrLe_ex_iff τPre_pos⟩
+
+/-- Non-vacuity of `fisherErr_eq_max` on the example: `μmin = 1`, `μmax = 2`, and the formula
+gives `max (½ ln 2, −½ ln 1)`. -/
+example : fisherErr τPre (exEmu τPre) (exBox τPre) =
+    max (1 / 2 * Real.log 2) (-(1 / 2 * Real.log 1)) := by
+  refine fisherErr_eq_max τPre_pos (exEmu_posSemidef τPre) (exBox_posSemidef τPre) ⟨?_, ?_⟩
+    ⟨?_, ?_⟩
+  · exact (isGenEigenvalue_ex_iff τPre_pos 1).mpr (Or.inr rfl)
+  · intro μ hμ
+    rcases (isGenEigenvalue_ex_iff τPre_pos μ).mp hμ with rfl | rfl <;> norm_num
+  · exact (isGenEigenvalue_ex_iff τPre_pos 2).mpr (Or.inl rfl)
+  · intro μ hμ
+    rcases (isGenEigenvalue_ex_iff τPre_pos μ).mp hμ with rfl | rfl <;> norm_num
+
+/-- Non-vacuity of EB4 and EB5 on the example at the pre-registered `τ`. -/
+example :
+    IsGreatest ((fun μ : ℝ => |1 / 2 * Real.log μ|) ''
+        {μ | IsGenEigenvalue (exEmu τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+          (exBox τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ})
+        (fisherErr τPre (exEmu τPre) (exBox τPre)) ∧
+      IsGreatest ((fun x : EuclideanSpace ℝ (Fin 2) =>
+        |1 / 2 * Real.log (regForm τPre (matForm (exEmu τPre)) x /
+          regForm τPre (matForm (exBox τPre)) x)|) '' {x | x ≠ 0})
+        (fisherErr τPre (exEmu τPre) (exBox τPre)) ∧
+      ∀ t : ℝ, FisherErrLe τPre (matForm (exEmu τPre)) (matForm (exBox τPre)) t ↔
+        fisherErr τPre (exEmu τPre) (exBox τPre) ≤ t :=
+  fisherErr_pre (exEmu_posSemidef τPre) (exBox_posSemidef τPre)
+
+/-- Non-vacuity of EB6 on the example: at most two generalised eigenvalues. -/
+example :
+    {μ : ℝ | IsGenEigenvalue (exEmu τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+      (exBox τPre + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ}.ncard ≤ 2 := by
+  simpa using ncard_genEigenvalues_reg_le τPre_pos (exEmu τPre) (exBox_posSemidef τPre)
+
+/-! ## Fisher matrices `F = JᵀJ` of Jacobians -/
+
+omit [Fintype n] in
+/-- A Fisher matrix `JᵀJ` is positive semidefinite. -/
+theorem posSemidef_transpose_mul_self {m : Type*} [Fintype m] (J : Matrix m n ℝ) :
+    (Jᵀ * J).PosSemidef := by
+  have h := Matrix.posSemidef_conjTranspose_mul_self J
+  rwa [Matrix.conjTranspose_eq_transpose_of_trivial] at h
+
+/-- If a continuous linear map `J` between Euclidean spaces acts on coordinates as the matrix
+`M` (`J x = M x`), then its Fisher form `x ↦ ‖J x‖²` is the quadratic form of `MᵀM`. -/
+theorem fisherForm_eq_matForm_of_matrix {m : Type*} [Fintype m]
+    {J : EuclideanSpace ℝ n →L[ℝ] EuclideanSpace ℝ m} {M : Matrix m n ℝ}
+    (h : ∀ x, (J x).ofLp = M *ᵥ x.ofLp) : fisherForm J = matForm (Mᵀ * M) := by
+  funext x
+  rw [fisherForm_apply, matForm_apply, ← ofLp_dotProduct_self, h, ← Matrix.mulVec_mulVec,
+    Matrix.dotProduct_mulVec x.ofLp Mᵀ, Matrix.vecMul_transpose]
+
+/-- **EB8 (the bridge for Jacobians).** Let `Je`, `Jb` be the emulator and box Jacobians, as
+continuous linear maps between Euclidean spaces, with matrices `Me`, `Mb` (`J x = M x` on
+coordinates), and let `τ > 0`. Then `FisherErrLe τ (fisherForm Je) (fisherForm Jb) t` (the form
+in which `E_F ≤ t` is used with Jacobians elsewhere in this project) holds if and only if every
+generalised eigenvalue `μ` of the pencil `(MeᵀMe + (1/τ²) • 1, MbᵀMb + (1/τ²) • 1)` satisfies
+`|½ ln μ| ≤ t`. No positivity hypothesis is left: Fisher matrices `JᵀJ` are positive
+semidefinite.
+
+Pre-registration: "the Fisher matrix is F = JᵀJ" and "Fisher error (reported): E_F(θ) =
+max |½ ln λ| over the generalised eigenvalues of (F_emu + I/τ², F_box + I/τ²)". -/
+theorem fisherErrLe_fisherForm_iff_forall_isGenEigenvalue {m : Type*} [Fintype m] [DecidableEq n]
+    {τ : ℝ} (hτ : 0 < τ) {Je Jb : EuclideanSpace ℝ n →L[ℝ] EuclideanSpace ℝ m}
+    {Me Mb : Matrix m n ℝ} (hMe : ∀ x, (Je x).ofLp = Me *ᵥ x.ofLp)
+    (hMb : ∀ x, (Jb x).ofLp = Mb *ᵥ x.ofLp) (t : ℝ) :
+    FisherErrLe τ (fisherForm Je) (fisherForm Jb) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (Meᵀ * Me + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+          (Mbᵀ * Mb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ → |1 / 2 * Real.log μ| ≤ t := by
+  rw [fisherForm_eq_matForm_of_matrix hMe, fisherForm_eq_matForm_of_matrix hMb]
+  exact fisherErrLe_iff_forall_isGenEigenvalue hτ (posSemidef_transpose_mul_self Me)
+    (posSemidef_transpose_mul_self Mb) t
+
+/-- Non-vacuity of EB8: for arbitrary real `m × n` Jacobian matrices `Me`, `Mb` the linear maps
+`x ↦ Me x`, `x ↦ Mb x` (Mathlib's `Matrix.toEuclideanLin`, made continuous) satisfy the
+hypotheses, here at the pre-registered `τ` with 3 residuals and 2 parameters. -/
+example (Me Mb : Matrix (Fin 3) (Fin 2) ℝ) (t : ℝ) :
+    FisherErrLe τPre (fisherForm (LinearMap.toContinuousLinearMap (Matrix.toEuclideanLin Me)))
+        (fisherForm (LinearMap.toContinuousLinearMap (Matrix.toEuclideanLin Mb))) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (Meᵀ * Me + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+          (Mbᵀ * Mb + (1 / τPre ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ →
+        |1 / 2 * Real.log μ| ≤ t :=
+  fisherErrLe_fisherForm_iff_forall_isGenEigenvalue τPre_pos (fun _ => rfl) (fun _ => rfl) t
+
+/-! ## Nothing is lost by taking real eigenvalues and real eigenvectors -/
+
+/-- For a symmetric matrix, `uᵀ A w = wᵀ A u`. -/
+theorem dotProduct_mulVec_comm_of_isSymm {A : Matrix n n ℝ} (hA : A.IsSymm) (u w : n → ℝ) :
+    u ⬝ᵥ A *ᵥ w = w ⬝ᵥ A *ᵥ u := by
+  rw [Matrix.dotProduct_mulVec, ← Matrix.mulVec_transpose, hA.eq, dotProduct_comm]
+
+/-- The complex eigen-equation `A (a + i b) = (α + i β) B (a + i b)`, written in real and
+imaginary parts, for a real symmetric `A` and a positive definite `B`: then `β = 0`, and `α` is
+a generalised eigenvalue in the real sense. -/
+theorem isGenEigenvalue_of_pair {A B : Matrix n n ℝ} (hA : A.IsSymm) (hB : B.PosDef) {α β : ℝ}
+    {a b : n → ℝ} (hab : a ≠ 0 ∨ b ≠ 0)
+    (h1 : A *ᵥ a = α • (B *ᵥ a) - β • (B *ᵥ b))
+    (h2 : A *ᵥ b = β • (B *ᵥ a) + α • (B *ᵥ b)) :
+    β = 0 ∧ IsGenEigenvalue A B α := by
+  have sA := dotProduct_mulVec_comm_of_isSymm hA b a
+  have sB := dotProduct_mulVec_comm_of_isSymm hB.isHermitian.isSymm b a
+  have e1 : b ⬝ᵥ A *ᵥ a = α * (b ⬝ᵥ B *ᵥ a) - β * (b ⬝ᵥ B *ᵥ b) := by
+    rw [h1, dotProduct_sub, dotProduct_smul, dotProduct_smul, smul_eq_mul, smul_eq_mul]
+  have e2 : a ⬝ᵥ A *ᵥ b = β * (a ⬝ᵥ B *ᵥ a) + α * (a ⬝ᵥ B *ᵥ b) := by
+    rw [h2, dotProduct_add, dotProduct_smul, dotProduct_smul, smul_eq_mul, smul_eq_mul]
+  have hpa : 0 ≤ a ⬝ᵥ B *ᵥ a := by
+    have h := hB.posSemidef.dotProduct_mulVec_nonneg a
+    rwa [star_trivial] at h
+  have hpb : 0 ≤ b ⬝ᵥ B *ᵥ b := by
+    have h := hB.posSemidef.dotProduct_mulVec_nonneg b
+    rwa [star_trivial] at h
+  have hpos : 0 < a ⬝ᵥ B *ᵥ a + b ⬝ᵥ B *ᵥ b := by
+    rcases hab with h | h
+    · have h' := hB.dotProduct_mulVec_pos h
+      rw [star_trivial] at h'
+      linarith
+    · have h' := hB.dotProduct_mulVec_pos h
+      rw [star_trivial] at h'
+      linarith
+  have hβ : β = 0 := by
+    have h0 : β * (a ⬝ᵥ B *ᵥ a + b ⬝ᵥ B *ᵥ b) = 0 := by
+      linear_combination (-1 : ℝ) * e2 + e1 - sA + α * sB
+    exact (mul_eq_zero.mp h0).resolve_right hpos.ne'
+  refine ⟨hβ, ?_⟩
+  subst hβ
+  simp only [zero_smul, sub_zero, zero_add] at h1 h2
+  rcases hab with h | h
+  · exact ⟨a, h, h1⟩
+  · exact ⟨b, h, h2⟩
+
+/-- **EB9 (no complex eigenvalue is lost).** Let `A` be real symmetric and `B` real positive
+definite, and let a complex number `z` and a nonzero complex vector `w` satisfy the
+eigen-equation `A w = z B w` (with `A`, `B` read as complex matrices). Then `z` is real, and its
+real part is a generalised eigenvalue of `(A, B)` in the sense of `IsGenEigenvalue` (real
+eigenvalue, real eigenvector). So "the generalised eigenvalues of
+(F_emu + I/τ², F_box + I/τ²)" of the pre-registration are exactly the real numbers `μ`
+quantified over in EB1; restricting to real `μ` and real `v` loses nothing. -/
+theorem isGenEigenvalue_of_complex {A B : Matrix n n ℝ} (hA : A.IsSymm) (hB : B.PosDef) {z : ℂ}
+    {w : n → ℂ} (hw : w ≠ 0)
+    (h : A.map Complex.ofReal *ᵥ w = z • (B.map Complex.ofReal *ᵥ w)) :
+    z.im = 0 ∧ IsGenEigenvalue A B z.re := by
+  refine isGenEigenvalue_of_pair hA hB (a := fun i => (w i).re) (b := fun i => (w i).im) ?_ ?_ ?_
+  · by_contra hcon
+    rw [not_or, not_not, not_not] at hcon
+    apply hw
+    funext i
+    exact Complex.ext (congrFun hcon.1 i) (congrFun hcon.2 i)
+  · funext i
+    have h1 := congrArg Complex.re (congrFun h i)
+    simp only [Matrix.mulVec, dotProduct, Matrix.map_apply, Pi.smul_apply, smul_eq_mul,
+      Complex.mul_im, Complex.mul_re, Complex.im_sum, Complex.re_sum, Complex.ofReal_re,
+      Complex.ofReal_im, zero_mul, add_zero, sub_zero] at h1
+    simp only [Matrix.mulVec, dotProduct, Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
+    linarith
+  · funext i
+    have h1 := congrArg Complex.im (congrFun h i)
+    simp only [Matrix.mulVec, dotProduct, Matrix.map_apply, Pi.smul_apply, smul_eq_mul,
+      Complex.mul_im, Complex.mul_re, Complex.im_sum, Complex.re_sum, Complex.ofReal_re,
+      Complex.ofReal_im, zero_mul, add_zero, sub_zero] at h1
+    simp only [Matrix.mulVec, dotProduct, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+    linarith
+
+/-- EB9 for the regularised pencil of the reported statistic: a complex eigenvalue `z` of
+`(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)` (positive semidefinite `Fe`, `Fb`, `τ > 0`) is real,
+positive, and is one of the generalised eigenvalues over which EB1 quantifies. -/
+theorem isGenEigenvalue_reg_of_complex [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
+    {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) {z : ℂ} {w : n → ℂ}
+    (hw : w ≠ 0)
+    (h : (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ)).map Complex.ofReal *ᵥ w =
+      z • ((Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)).map Complex.ofReal *ᵥ w)) :
+    z.im = 0 ∧ 0 < z.re ∧
+      IsGenEigenvalue (Fe + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+        (Fb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) z.re := by
+  obtain ⟨h1, h2⟩ := isGenEigenvalue_of_complex
+    (posDef_add_smul_one hτ hFe).isHermitian.isSymm (posDef_add_smul_one hτ hFb) hw h
+  exact ⟨h1, isGenEigenvalue_reg_pos hτ hFe hFb h2, h2⟩
+
+end EmuGates.EigenBridge
