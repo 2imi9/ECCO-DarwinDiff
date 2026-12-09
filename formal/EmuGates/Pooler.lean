@@ -20,11 +20,13 @@ This file machine-checks the three elementary facts of claim T9.
   every `k > 1` there is a geometric centre whose pass is *manufactured* (`G` below the band,
   `A` inside) and one whose pass is *destroyed* (`G` inside, `A` above):
   `pass_fail_effect_not_one_directional`.  What the inflation can and cannot do to a verdict
-  is classified completely (`verdicts_differ_iff`, `above_band_stays_above`,
-  `below_band_of_arith_below`, `pass_can_survive_iff`, `overshoot_possible_iff`), also for the
-  two poolers of an actual field (`pooler_verdicts_differ_iff`, `manufactured_pass_field`,
+  is classified completely (`inflation_table`, `verdicts_differ_iff`,
+  `above_band_stays_above`, `below_band_of_arith_below`, `pass_can_survive_iff`,
+  `overshoot_possible_iff`), also for the two poolers of an actual field
+  (`pooler_pass_fail_effect`, `pooler_verdicts_differ_iff`, `manufactured_pass_field`,
   `destroyed_pass_field`), and in terms of the dispersion `σ` when `k = exp(σ²/2)`
   (`arith_inBand_iff_of_geo_le`, `arith_inBand_iff_of_geo_inBand`, `centred_arith_inBand_iff`).
+  Pre-registered ±40% instance: `pass_fail_effect_pre`, `centred_arith_inBand_pre_iff`.
 
 Scope.  The identity `arithmetic mean = geometric mean × exp(σ²/2)` for a log-normal field is
 a probabilistic statement and is NOT proved in this file.  Here `k` is an abstract inflation
@@ -50,9 +52,10 @@ variable {ι : Type*} [Fintype ι]
 /-- The **geometric pooler** (geometric collapse) of a per-cell field `x`: the exponential of
 the mean of the logarithms, `exp ((∑ i, log (x i)) / n)`, `n` the number of cells.  For a
 positive field this is the usual geometric mean `(∏ i, x i) ^ (1/n)`
-(`geoPool_eq_prod_rpow`).  It is meaningful only for a positive field over a nonempty index
-type (otherwise `Real.log` and the division by `n = 0` return conventional values); every
-theorem below that needs those hypotheses states them. -/
+(`geoPool_eq_prod_rpow`); it is the arithmetic pooler taken on the log scale
+(`geoPool_eq_exp_arithPool_log`).  It is meaningful only for a positive field over a nonempty
+index type (otherwise `Real.log` and the division by `n = 0` return conventional values);
+every theorem below that needs those hypotheses states them. -/
 def geoPool (x : ι → ℝ) : ℝ :=
   Real.exp ((∑ i, Real.log (x i)) / (Fintype.card ι : ℝ))
 
@@ -65,12 +68,15 @@ def arithPool (x : ι → ℝ) : ℝ :=
 theorem card_pos_real [Nonempty ι] : (0 : ℝ) < (Fintype.card ι : ℝ) := by
   exact_mod_cast Fintype.card_pos
 
+/-- The geometric pooler is positive (it is an exponential). -/
 theorem geoPool_pos (x : ι → ℝ) : 0 < geoPool x :=
   Real.exp_pos _
 
+/-- The arithmetic pooler of a positive field over a nonempty index type is positive. -/
 theorem arithPool_pos [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) : 0 < arithPool x :=
   div_pos (Finset.sum_pos (fun i _ => hx i) Finset.univ_nonempty) card_pos_real
 
+/-- The sum of the cells is `n` times the arithmetic pooler. -/
 theorem sum_eq_card_mul_arithPool [Nonempty ι] (x : ι → ℝ) :
     ∑ i, x i = (Fintype.card ι : ℝ) * arithPool x := by
   have hn : (Fintype.card ι : ℝ) ≠ 0 := (card_pos_real (ι := ι)).ne'
@@ -84,6 +90,17 @@ theorem geoPool_eq_prod_rpow {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
   rw [Real.rpow_def_of_pos (Finset.prod_pos fun i _ => hx i),
     Real.log_prod (fun i _ => (hx i).ne'), geoPool, div_eq_mul_inv]
 
+/-- The geometric pooler is the arithmetic pooler taken on the log scale: by definition,
+`geoPool x = exp (arithPool (log ∘ x))`. -/
+theorem geoPool_eq_exp_arithPool_log (x : ι → ℝ) :
+    geoPool x = Real.exp (arithPool fun i => Real.log (x i)) :=
+  rfl
+
+/-- The log of the geometric pooler is the arithmetic pooler of the logs. -/
+theorem log_geoPool (x : ι → ℝ) :
+    Real.log (geoPool x) = arithPool fun i => Real.log (x i) := by
+  rw [geoPool_eq_exp_arithPool_log, Real.log_exp]
+
 /-- The arithmetic pooler of a constant field is that constant. -/
 theorem arithPool_const [Nonempty ι] (c : ℝ) : arithPool (fun _ : ι => c) = c := by
   have hn : (Fintype.card ι : ℝ) ≠ 0 := (card_pos_real (ι := ι)).ne'
@@ -95,6 +112,22 @@ theorem geoPool_const [Nonempty ι] {c : ℝ} (hc : 0 < c) : geoPool (fun _ : ι
   have hn : (Fintype.card ι : ℝ) ≠ 0 := (card_pos_real (ι := ι)).ne'
   simp only [geoPool, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   rw [mul_div_cancel_left₀ _ hn, Real.exp_log hc]
+
+/-- Rescaling the field by a constant `c` rescales the arithmetic pooler by `c`. -/
+theorem arithPool_const_mul (c : ℝ) (x : ι → ℝ) :
+    arithPool (fun i => c * x i) = c * arithPool x := by
+  simp only [arithPool, ← Finset.mul_sum, mul_div_assoc]
+
+/-- Rescaling a positive field by a constant `c > 0` rescales the geometric pooler by `c`. -/
+theorem geoPool_const_mul [Nonempty ι] {c : ℝ} (hc : 0 < c) {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
+    geoPool (fun i => c * x i) = c * geoPool x := by
+  have hn : (Fintype.card ι : ℝ) ≠ 0 := (card_pos_real (ι := ι)).ne'
+  have hsum : ∑ i, Real.log (c * x i)
+      = (Fintype.card ι : ℝ) * Real.log c + ∑ i, Real.log (x i) := by
+    rw [Finset.sum_congr rfl fun i _ => Real.log_mul hc.ne' (hx i).ne', Finset.sum_add_distrib]
+    simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+  unfold geoPool
+  rw [hsum, add_div, mul_div_cancel_left₀ _ hn, Real.exp_add, Real.exp_log hc]
 
 /-- Tangent-line bound for one cell: `log (x i) ≤ log A + (x i / A − 1)`, `A` the arithmetic
 pooler (from `log t ≤ t − 1` at `t = x i / A`). -/
@@ -136,12 +169,25 @@ Formalises claim T9 (i): "Geometric mean ≤ arithmetic mean for positive reals 
 it; restate in our terms)", and the clause "while A ≥ G always" of T9 (iii).
 
 Both hypotheses are needed for this formulation: on an empty index type, or on a field with a
-non-positive cell, `geoPool` is a conventional value and the inequality is not meaningful. -/
+non-positive cell, `geoPool` is a conventional value (not the geometric mean) and the
+inequality can fail; see the two examples that follow the theorem. -/
 theorem geoPool_le_arithPool [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
     geoPool x ≤ arithPool x :=
   calc geoPool x ≤ Real.exp (Real.log (arithPool x)) :=
         Real.exp_le_exp.mpr (mean_log_le_log_arithPool hx)
     _ = arithPool x := Real.exp_log (arithPool_pos hx)
+
+/-- Why `[Nonempty ι]` is assumed (a check of Lean's conventions, not a mathematical
+statement): on an empty index type the empty sums and the division by `n = 0` give
+`geoPool = 1` and `arithPool = 0`, so the inequality would fail. -/
+example (x : Fin 0 → ℝ) : geoPool x = 1 ∧ arithPool x = 0 := by
+  simp [geoPool, arithPool]
+
+/-- Why positivity is assumed (a check of Lean's conventions, not a mathematical statement):
+for the zero field the convention `Real.log 0 = 0` gives `geoPool = 1` and `arithPool = 0`,
+so the inequality would fail. -/
+example : geoPool (fun _ : Fin 2 => (0 : ℝ)) = 1 ∧ arithPool (fun _ : Fin 2 => (0 : ℝ)) = 0 := by
+  simp [geoPool, arithPool]
 
 /-- T9 (i) in the textbook product form: `(∏ i, x i) ^ (1/n) ≤ (∑ i, x i) / n` for a positive
 field over a nonempty finite index type. -/
@@ -222,6 +268,15 @@ theorem one_lt_inflation_iff [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i
     by_contra! hcon
     exact h.ne (geoPool_eq_arithPool_of_const hx hcon)
   · exact geoPool_lt_arithPool hx
+
+/-- Rescaling a positive field by a constant `c > 0` does not change its inflation factor:
+the inflation depends on the shape of the field only, not on its level. -/
+theorem inflation_const_mul [Nonempty ι] {c : ℝ} (hc : 0 < c) {x : ι → ℝ}
+    (hx : ∀ i, 0 < x i) : inflation (fun i => c * x i) = inflation x := by
+  have hg : geoPool x ≠ 0 := (geoPool_pos x).ne'
+  unfold inflation
+  rw [arithPool_const_mul, geoPool_const_mul hc hx]
+  field_simp
 
 end Poolers
 
@@ -313,8 +368,8 @@ theorem one_lt_exp_half_sq_iff {σ : ℝ} : 1 < Real.exp (σ ^ 2 / 2) ↔ σ ≠
 theorem one_lt_exp_half_sq {σ : ℝ} (hσ : σ ≠ 0) : 1 < Real.exp (σ ^ 2 / 2) :=
   one_lt_exp_half_sq_iff.mpr hσ
 
-/-- The inflation factor `exp(σ²/2)` is strictly increasing in the dispersion `σ ≥ 0`:
-"the arithmetic collapse inflates with sigma at fixed geometric centre". -/
+/-- The inflation factor `exp(σ²/2)` is strictly increasing in the dispersion `σ ≥ 0`
+(the note: "the arithmetic collapse inflates with `sigma` **at fixed geometric centre**"). -/
 theorem exp_half_sq_strictMonoOn :
     StrictMonoOn (fun σ : ℝ => Real.exp (σ ^ 2 / 2)) (Set.Ici 0) := by
   intro a ha b _ hab
@@ -461,26 +516,45 @@ example : (7 / 5 : ℝ) < Real.exp ((1 : ℝ) ^ 2 / 2) := by
 
 The band is `[C(1−b), C(1+b)]`.  A value is *below* the band if it is `< C(1−b)`, *inside*
 (`InBand`) if it lies in the closed interval, *above* if it is `> C(1+b)`.  The geometric
-centre is `G > 0` and the arithmetic value is `A = k·G` with inflation `k > 1`.
+centre is `G > 0` and the arithmetic value is `A = k·G` with inflation `k > 1`.  For a band
+with `0 < C`, `0 ≤ b < 1` the complete table of what can happen is (`inflation_table`):
 
-| `G` \ `A` | below            | inside                                   | above                                   |
-|-----------|------------------|------------------------------------------|-----------------------------------------|
-| below     | possible         | **manufactured**: possible for every `k` | possible iff `1 + b < k(1 − b)`         |
-| inside    | impossible       | possible iff `k(1 − b) ≤ 1 + b`          | **destroyed**: possible for every `k`   |
-| above     | impossible       | impossible                               | forced                                  |
+| `G` \ `A` | below      | inside                         | above                        |
+|-----------|------------|--------------------------------|------------------------------|
+| below     | possible   | **manufactured**: every `k`    | iff `1 + b < k(1 − b)`       |
+| inside    | impossible | iff `k(1 − b) ≤ 1 + b`         | **destroyed**: every `k`     |
+| above     | impossible | impossible                     | possible (and forced)        |
 
-Row "below": `manufactured_pass_possible`, `overshoot_possible_iff`.  Row "inside":
-`below_band_of_arith_below`, `pass_can_survive_iff`, `destroyed_pass_possible`.  Row "above":
-`above_band_stays_above`.  (The entry below/below is not stated separately: a small enough
-`G` does it.)  The verdicts of the two poolers therefore differ in exactly two ways,
-`verdicts_differ_iff`. -/
+("every `k`": possible for every `k > 1`; "iff ...": possible exactly for those `k`.)
+
+Row "below": `below_below_possible`, `manufactured_pass_possible`, `overshoot_possible_iff`.
+Row "inside": `below_band_of_arith_below`, `pass_can_survive_iff`, `destroyed_pass_possible`.
+Row "above": `above_band_stays_above`, `above_above_possible`.  The verdicts of the two values
+therefore differ in exactly two ways, `verdicts_differ_iff`. -/
 
 /-- `InBand C b v`: the value `v` passes, i.e. lies in the closed band `[C(1−b), C(1+b)]`. -/
 def InBand (C b v : ℝ) : Prop :=
   C * (1 - b) ≤ v ∧ v ≤ C * (1 + b)
 
+/-- `InBand` unfolded. -/
 theorem inBand_iff {C b v : ℝ} : InBand C b v ↔ C * (1 - b) ≤ v ∧ v ≤ C * (1 + b) :=
   Iff.rfl
+
+/-- For a positive reference value, "inside the band" is "relative error at most `b`":
+`InBand C b v ↔ |v / C − 1| ≤ b`. -/
+theorem inBand_iff_abs_rel_err {C b v : ℝ} (hC : 0 < C) : InBand C b v ↔ |v / C - 1| ≤ b := by
+  rw [abs_le, InBand]
+  constructor
+  · rintro ⟨h1, h2⟩
+    constructor
+    · rw [le_sub_iff_add_le, le_div_iff₀ hC]
+      linarith
+    · rw [sub_le_iff_le_add, div_le_iff₀ hC]
+      linarith
+  · rintro ⟨h1, h2⟩
+    rw [le_sub_iff_add_le, le_div_iff₀ hC] at h1
+    rw [sub_le_iff_le_add, div_le_iff₀ hC] at h2
+    constructor <;> linarith
 
 /-- **T9 (iii) (the value bias is one-directional).** With `G > 0` and `k > 1` the arithmetic
 value `A = k·G` is strictly above the geometric centre `G`.
@@ -534,7 +608,8 @@ For a band with `0 < C`, `0 ≤ b` and every inflation `k > 1` there is a geomet
 `G > 0` *inside* the band whose arithmetic value `k·G` is *above* the band.
 
 Formalises "a "destroyed pass" (G inside, A above) ... possible for every k > 1" and the
-note's "inside it the same inflation carries the estimate out the top and destroys them".
+note's "*inside* it the same inflation carries the estimate out the top and **destroys**
+them".
 The hypotheses are weaker than the claim's `0 < b < 1` (`0 ≤ b` suffices, `b < 1` is not
 used); the exact condition is `destroyed_pass_possible_iff`. -/
 theorem destroyed_pass_possible {C b k : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hk : 1 < k) :
@@ -590,7 +665,9 @@ Changed vs target: the claim's sentence leaves the ranges of `C` and `b` implici
 and `0 < b < 1` (a positive reference value and a band narrower than ±100%) are assumed here.
 Some such assumption is needed: part 1 holds exactly when the band is nonempty with a positive
 lower edge (`manufactured_pass_possible_iff`), part 2 exactly when it is nonempty with a
-positive upper edge (`destroyed_pass_possible_iff`). -/
+positive upper edge (`destroyed_pass_possible_iff`).  The witnesses may be taken with nothing
+on an edge of the band (`manufactured_pass_interior`, `destroyed_pass_interior`), so the
+statement does not depend on the band being closed. -/
 theorem pass_fail_effect_not_one_directional {C b k : ℝ} (hC : 0 < C) (hb0 : 0 < b)
     (hb1 : b < 1) (hk : 1 < k) :
     (∃ G : ℝ, 0 < G ∧ G < C * (1 - b) ∧ C * (1 - b) ≤ k * G ∧ k * G ≤ C * (1 + b)) ∧
@@ -702,7 +779,7 @@ theorem verdict_changes_both_ways {C b k : ℝ} (hC : 0 < C) (hb0 : 0 < b) (hb1 
   exact ⟨⟨G₁, hG₁, fun h => absurd h.1 (not_le.mpr h1), h2, h3⟩,
     ⟨G₂, hG₂, ⟨h4, h5⟩, fun h => absurd h.2 (not_le.mpr h6)⟩⟩
 
-/-! ### The two entries of the table that depend on the size of `k` -/
+/-! ### The entries of the table that depend on the size of `k`, and the complete table -/
 
 /-- A geometric pass can survive the inflation `k > 1` if and only if `k(1 − b) ≤ 1 + b`,
 i.e. the inflation does not exceed the ratio `(1+b)/(1−b)` of the band edges. -/
@@ -759,6 +836,70 @@ theorem overshoot_possible_iff {C b k : ℝ} (hC : 0 < C) (hk : 1 < k) :
     refine ⟨G, (le_max_left _ _).trans_lt hG1, hG2, ?_⟩
     exact (div_lt_iff₀' hk0).mp ((le_max_right _ _).trans_lt hG1)
 
+/-- Table entry below/below: if the lower edge of the band is positive, some geometric centre
+`G > 0` below the band has `k·G` below the band as well. -/
+theorem below_below_possible {C b k : ℝ} (hl : 0 < C * (1 - b)) (hk : 1 < k) :
+    ∃ G : ℝ, 0 < G ∧ G < C * (1 - b) ∧ k * G < C * (1 - b) := by
+  have hk0 : 0 < k := by linarith
+  have e : k * (C * (1 - b) / (2 * k)) = C * (1 - b) / 2 := by field_simp
+  refine ⟨C * (1 - b) / (2 * k), by positivity, div_lt_self hl (by linarith), ?_⟩
+  rw [e]
+  linarith
+
+/-- Table entry above/above: some geometric centre `G > 0` above the band has `k·G` above the
+band (and by `above_band_stays_above` every centre above the band does). -/
+theorem above_above_possible (C b : ℝ) {k : ℝ} (hk : 1 < k) :
+    ∃ G : ℝ, 0 < G ∧ C * (1 + b) < G ∧ C * (1 + b) < k * G := by
+  have hG : 0 < max (C * (1 + b)) 0 + 1 := by
+    have := le_max_right (C * (1 + b)) 0
+    linarith
+  have h : C * (1 + b) < max (C * (1 + b)) 0 + 1 := by
+    have := le_max_left (C * (1 + b)) 0
+    linarith
+  exact ⟨_, hG, h, above_band_stays_above hG hk h⟩
+
+/-- **T9 (iii), the complete table.** Band `[C(1−b), C(1+b)]` with `0 < C`, `0 ≤ b < 1`,
+inflation `k > 1`, arithmetic value `A = k·G`.  For each position of the geometric centre
+`G > 0` (below / inside / above the band) and each position of `A`, the nine statements say
+whether some `G` realises that combination:
+
+* `G` below:  `A` below — yes;  `A` inside — yes (manufactured pass);
+  `A` above — exactly when `1 + b < k(1 − b)`.
+* `G` inside: `A` below — never;  `A` inside — exactly when `k(1 − b) ≤ 1 + b`;
+  `A` above — yes (destroyed pass).
+* `G` above:  `A` below — never;  `A` inside — never;  `A` above — yes.
+
+This states precisely what the inflation can and cannot do: it can turn a fail into a pass
+only from below the band, and a pass into a fail only out of the top. -/
+theorem inflation_table {C b k : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hb1 : b < 1) (hk : 1 < k) :
+    -- row "G below the band"
+    (∃ G : ℝ, 0 < G ∧ G < C * (1 - b) ∧ k * G < C * (1 - b)) ∧
+    (∃ G : ℝ, 0 < G ∧ G < C * (1 - b) ∧ InBand C b (k * G)) ∧
+    ((∃ G : ℝ, 0 < G ∧ G < C * (1 - b) ∧ C * (1 + b) < k * G) ↔ 1 + b < k * (1 - b)) ∧
+    -- row "G inside the band"
+    (¬ ∃ G : ℝ, 0 < G ∧ InBand C b G ∧ k * G < C * (1 - b)) ∧
+    ((∃ G : ℝ, 0 < G ∧ InBand C b G ∧ InBand C b (k * G)) ↔ k * (1 - b) ≤ 1 + b) ∧
+    (∃ G : ℝ, 0 < G ∧ InBand C b G ∧ C * (1 + b) < k * G) ∧
+    -- row "G above the band"
+    (¬ ∃ G : ℝ, 0 < G ∧ C * (1 + b) < G ∧ k * G < C * (1 - b)) ∧
+    (¬ ∃ G : ℝ, 0 < G ∧ C * (1 + b) < G ∧ InBand C b (k * G)) ∧
+    (∃ G : ℝ, 0 < G ∧ C * (1 + b) < G ∧ C * (1 + b) < k * G) := by
+  have hl : 0 < C * (1 - b) := mul_pos hC (by linarith)
+  have hlu : C * (1 - b) ≤ C * (1 + b) := by nlinarith
+  refine ⟨below_below_possible hl hk, ?_, overshoot_possible_iff hC hk, ?_,
+    pass_can_survive_iff hC hk, ?_, ?_, ?_, above_above_possible C b hk⟩
+  · obtain ⟨G, hG, h1, h2, h3⟩ := manufactured_pass_possible hC hb0 hb1 hk
+    exact ⟨G, hG, h1, h2, h3⟩
+  · rintro ⟨G, hG, hin, h⟩
+    exact absurd hin.1 (not_le.mpr (below_band_of_arith_below hG hk h))
+  · obtain ⟨G, hG, h1, h2, h3⟩ := destroyed_pass_possible hC hb0 hk
+    exact ⟨G, hG, ⟨h1, h2⟩, h3⟩
+  · rintro ⟨G, hG, habove, h⟩
+    have := above_band_stays_above hG hk habove
+    linarith
+  · rintro ⟨G, hG, habove, hin⟩
+    exact not_inBand_of_above_band hG hk habove hin
+
 /-! ### The same statements for the two poolers of an actual field -/
 
 section Fields
@@ -787,7 +928,85 @@ theorem pooler_verdicts_differ_iff [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0
         (InBand C b (geoPool x) ∧ C * (1 + b) < arithPool x) :=
   verdicts_differ_iff_of_le (geoPool_le_arithPool hx)
 
+/-- Every non-constant positive field has a level at which its pass is manufactured: for a
+band with `0 < C`, `0 ≤ b < 1` there is `c > 0` such that the rescaled field `c·x` (same
+shape, same inflation factor, `inflation_const_mul`) has its geometric pooler below the band
+and its arithmetic pooler inside. -/
+theorem manufactured_pass_any_shape [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i)
+    (hne : ∃ i j, x i ≠ x j) {C b : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hb1 : b < 1) :
+    ∃ c : ℝ, 0 < c ∧ geoPool (fun i => c * x i) < C * (1 - b) ∧
+      InBand C b (arithPool (fun i => c * x i)) := by
+  have hk : 1 < inflation x := (one_lt_inflation_iff hx).mpr hne
+  obtain ⟨G, hG, h1, h2, h3⟩ := manufactured_pass_possible hC hb0 hb1 hk
+  have hg := geoPool_pos x
+  have hc : 0 < G / geoPool x := div_pos hG hg
+  have e1 : G / geoPool x * geoPool x = G := by field_simp
+  have e2 : G / geoPool x * (inflation x * geoPool x) = inflation x * G := by field_simp
+  refine ⟨G / geoPool x, hc, ?_, ?_⟩
+  · rw [geoPool_const_mul hc hx, e1]
+    exact h1
+  · rw [arithPool_const_mul, arithPool_eq_inflation_mul_geoPool x, e2]
+    exact ⟨h2, h3⟩
+
+/-- Every non-constant positive field has a level at which its pass is destroyed: for a band
+with `0 < C`, `0 ≤ b` there is `c > 0` such that the rescaled field `c·x` has its geometric
+pooler inside the band and its arithmetic pooler above. -/
+theorem destroyed_pass_any_shape [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i)
+    (hne : ∃ i j, x i ≠ x j) {C b : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) :
+    ∃ c : ℝ, 0 < c ∧ InBand C b (geoPool (fun i => c * x i)) ∧
+      C * (1 + b) < arithPool (fun i => c * x i) := by
+  have hk : 1 < inflation x := (one_lt_inflation_iff hx).mpr hne
+  obtain ⟨G, hG, h1, h2, h3⟩ := destroyed_pass_possible hC hb0 hk
+  have hg := geoPool_pos x
+  have hc : 0 < G / geoPool x := div_pos hG hg
+  have e1 : G / geoPool x * geoPool x = G := by field_simp
+  have e2 : G / geoPool x * (inflation x * geoPool x) = inflation x * G := by field_simp
+  refine ⟨G / geoPool x, hc, ?_, ?_⟩
+  · rw [geoPool_const_mul hc hx, e1]
+    exact ⟨h1, h2⟩
+  · rw [arithPool_const_mul, arithPool_eq_inflation_mul_geoPool x, e2]
+    exact h3
+
+/-- **T9 (iii) in pooler terms: one-directional value bias, two-directional pass/fail
+effect.**  Let `x` be any positive per-cell field that is not constant, over a nonempty
+finite index type, and let the band have `0 < C`, `0 < b < 1`.  Among the rescalings `c·x`,
+`c > 0`, of that one field shape:
+1. at some level the geometric pooler is below the band and the arithmetic pooler is inside
+   (the arithmetic pooler manufactures a pass),
+2. at some level the geometric pooler is inside the band and the arithmetic pooler is above
+   (the arithmetic pooler destroys a pass),
+3. at every level the arithmetic pooler is strictly above the geometric pooler.
+
+This is claim T9 (iii) with `G`, `A` and `k` instantiated by the two poolers and the
+inflation factor of an actual field: "a "manufactured pass" (G below the band, A inside) and
+a "destroyed pass" (G inside, A above) are both possible ..., while A ≥ G always; so the
+value bias is one-directional and the pass/fail effect is not." -/
+theorem pooler_pass_fail_effect [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i)
+    (hne : ∃ i j, x i ≠ x j) {C b : ℝ} (hC : 0 < C) (hb0 : 0 < b) (hb1 : b < 1) :
+    (∃ c : ℝ, 0 < c ∧ geoPool (fun i => c * x i) < C * (1 - b) ∧
+        InBand C b (arithPool (fun i => c * x i))) ∧
+    (∃ c : ℝ, 0 < c ∧ InBand C b (geoPool (fun i => c * x i)) ∧
+        C * (1 + b) < arithPool (fun i => c * x i)) ∧
+    (∀ c : ℝ, 0 < c → geoPool (fun i => c * x i) < arithPool (fun i => c * x i)) := by
+  refine ⟨manufactured_pass_any_shape hx hne hC hb0.le hb1,
+    destroyed_pass_any_shape hx hne hC hb0.le, fun c hc => ?_⟩
+  obtain ⟨i, j, hij⟩ := hne
+  exact geoPool_lt_arithPool (fun i => mul_pos hc (hx i))
+    ⟨i, j, fun h => hij (mul_left_cancel₀ hc.ne' h)⟩
+
 end Fields
+
+/-- Non-vacuity of T9 (iii) in pooler terms: the theorem applied to the two-cell field
+`(1, 4)` and the band `[0.6, 1.4]` (`C = 1`, `b = 2/5`), every hypothesis discharged. -/
+example :
+    (∃ c : ℝ, 0 < c ∧ geoPool (fun i => c * ![(1 : ℝ), 4] i) < 1 * (1 - 2 / 5) ∧
+        InBand 1 (2 / 5) (arithPool (fun i => c * ![(1 : ℝ), 4] i))) ∧
+    (∃ c : ℝ, 0 < c ∧ InBand 1 (2 / 5) (geoPool (fun i => c * ![(1 : ℝ), 4] i)) ∧
+        (1 : ℝ) * (1 + 2 / 5) < arithPool (fun i => c * ![(1 : ℝ), 4] i)) ∧
+    (∀ c : ℝ, 0 < c →
+        geoPool (fun i => c * ![(1 : ℝ), 4] i) < arithPool (fun i => c * ![(1 : ℝ), 4] i)) :=
+  pooler_pass_fail_effect (by intro i; fin_cases i <;> simp) ⟨0, 1, by simp⟩ one_pos
+    (by norm_num) (by norm_num)
 
 /-- A manufactured pass is realised by an actual field, for every band (`0 < C`, `0 ≤ b < 1`)
 and every inflation `k > 1`: a positive two-cell field with `A = k·G` whose geometric pooler
@@ -877,6 +1096,17 @@ theorem arith_inBand_iff_of_geo_inBand {C b G σ : ℝ} (hG : 0 < G) (hGin : InB
   · intro h
     exact ⟨hGin.1.trans (le_mul_of_one_le_left hG.le (one_le_exp_half_sq σ)), h⟩
 
+/-- Inside the band, more dispersion never helps: if the geometric centre `G > 0` is inside
+the band and the arithmetic value passes at dispersion `σ₂`, it passes at every smaller
+dispersion `0 ≤ σ₁ ≤ σ₂`.  (So an intervention that raises the dispersion at a fixed in-band
+geometric centre can only lose arithmetic passes.) -/
+theorem arith_inBand_of_le_of_geo_inBand {C b G σ₁ σ₂ : ℝ} (hG : 0 < G)
+    (hGin : InBand C b G) (h1 : 0 ≤ σ₁) (h12 : σ₁ ≤ σ₂)
+    (h : InBand C b (Real.exp (σ₂ ^ 2 / 2) * G)) :
+    InBand C b (Real.exp (σ₁ ^ 2 / 2) * G) :=
+  (arith_inBand_iff_of_geo_inBand hG hGin h1).mpr
+    (h12.trans ((arith_inBand_iff_of_geo_inBand hG hGin (h1.trans h12)).mp h))
+
 /-- **Dispersion window for a manufactured pass.** If the geometric centre `G > 0` is at or
 below the lower edge of the band (`0 < C`, `0 ≤ b`) and `σ ≥ 0`, the arithmetic value
 `exp(σ²/2)·G` passes if and only if
@@ -918,8 +1148,10 @@ theorem bPre_pos : 0 < bPre := by norm_num [bPre]
 
 theorem bPre_lt_one : bPre < 1 := by norm_num [bPre]
 
+/-- The lower edge of the ±40% band is `0.6·C`. -/
 theorem one_sub_bPre : 1 - bPre = 3 / 5 := by norm_num [bPre]
 
+/-- The upper edge of the ±40% band is `1.4·C`: the `1.4` of T9 (ii) is `1 + b`. -/
 theorem one_add_bPre : 1 + bPre = 7 / 5 := by norm_num [bPre]
 
 /-- The ±40% band is `[0.6·C, 1.4·C]`. -/
@@ -956,9 +1188,11 @@ example :
     (∀ G : ℝ, 0 < G → G < Real.exp ((1 : ℝ) ^ 2 / 2) * G) :=
   pass_fail_effect_pre one_pos one_ne_zero
 
-/-- **T9 (ii) and (iii) together: what "decisive threshold σ = √(2 ln 1.4)" means.**
-For the ±40% band and `σ ≥ 0`: a perfectly centred field (geometric centre exactly `C > 0`)
-passes under the arithmetic value `exp(σ²/2)·C` if and only if `σ ≤ √(2 ln 1.4)`. -/
+/-- **T9 (ii) and (iii) together: a precise reading of the "decisive threshold of
+σ = √(2 ln 1.4)".**  For the ±40% band and `σ ≥ 0`: a perfectly centred field (geometric
+centre exactly `C > 0`) passes under the arithmetic value `exp(σ²/2)·C` if and only if
+`σ ≤ √(2 ln 1.4)`.  (At this dispersion the inflation equals `1 + b = 1.4`, the upper edge
+of the band relative to `C`.) -/
 theorem centred_arith_inBand_pre_iff {C σ : ℝ} (hC : 0 < C) (hσ : 0 ≤ σ) :
     InBand C bPre (Real.exp (σ ^ 2 / 2) * C) ↔ σ ≤ Real.sqrt (2 * Real.log (7 / 5)) := by
   have h := centred_arith_inBand_iff (b := bPre) hC bPre_pos.le hσ
@@ -970,6 +1204,15 @@ theorem pass_can_survive_pre_iff {C k : ℝ} (hC : 0 < C) (hk : 1 < k) :
     (∃ G : ℝ, 0 < G ∧ InBand C bPre G ∧ InBand C bPre (k * G)) ↔ k ≤ 7 / 3 := by
   rw [pass_can_survive_iff hC hk, one_sub_bPre, one_add_bPre]
   constructor <;> intro h <;> linarith
+
+/-- For the ±40% band, overshoot (`G` below `0.6·C`, `A = k·G` above `1.4·C`) is possible if
+and only if `k > 7/3`. -/
+theorem overshoot_possible_pre_iff {C k : ℝ} (hC : 0 < C) (hk : 1 < k) :
+    (∃ G : ℝ, 0 < G ∧ G < C * (3 / 5) ∧ C * (7 / 5) < k * G) ↔ 7 / 3 < k := by
+  have h := overshoot_possible_iff (b := bPre) hC hk
+  rw [one_sub_bPre, one_add_bPre] at h
+  rw [h]
+  constructor <;> intro h' <;> linarith
 
 /-- Non-vacuity of the decisive-threshold reading: at `σ = 0.21` a perfectly centred field
 (`C = 1`) passes under the arithmetic value; at `σ = 1` it does not. -/
