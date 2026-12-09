@@ -20,14 +20,19 @@ Each direction is shown by an explicit box / emulator pair.
 
 * **T5(ii): P1 passes while P3 fails** (`p1_pass_p3_fail`, `p1_not_imp_p3`).
   On Euclidean `ℝ²`, box `r (u₁,u₂) = (k·u₁, 0)`, emulator
-  `r̃ (u₁,u₂) = (k·u₁, η·sin (M·u₂/η))` with `η > 0`. Both optima are at `0`, so the P1 excess
-  is `0`. At `0` the Jacobians are `diag(k, 0)` and `diag(k, M)`, so the emulator is INVENTED
-  along `e₂`, an exact null of the box, as soon as `M > 1/τ`. Moreover `‖r̃ u − r u‖ ≤ η` for
-  every `u`: the forward error is as small as one likes and the flag does not depend on it.
+  `r̃ (u₁,u₂) = (k·u₁, η·sin (M·u₂/η))` with `η > 0`. The point `0` is an optimum of both (the
+  optima are not unique), so the P1 excess is `0`. At `0` the Jacobians are `diag(k, 0)` and
+  `diag(k, M)`, so the emulator is INVENTED along `e₂`, an exact null of the box, as soon as
+  `M > 1/τ`. Moreover `‖r̃ u − r u‖ ≤ η` for every `u`: the forward error is as small as one
+  likes and the flag does not depend on it.
 
 Complements: `p1_fail_iff` and `invented_jac2_iff` (the two conditions are sharp),
 `p3_not_imp_p1_threshold` (any P1 threshold), `not_lost_jac2` (pair (ii) is never LOST),
-`p1_pass_p3_fail_every_optimum` (pair (ii) at every choice of its non-unique optima).
+`optima_not_unique` and `p1_pass_p3_fail_every_optimum` (the optima of pair (ii) are not
+unique, and the conclusions hold at every choice of them),
+`invented_free_subspace_every_optimum` and `no_flag_off_e2` (the same on the pre-registered
+free subspace, with its one exception: an emulator optimum whose `u₂` sits exactly on a
+bound).
 
 How the pre-registered words are read here.
 
@@ -251,10 +256,15 @@ theorem exists_stiffness_offset_in_box {τ : ℝ} (hτ : 0 < τ) :
 The emulator differs from the box by the constant whitened output offset `−k·a`
 (`rEmu1_sub_rBox1`), which a comparison of Jacobians cannot see. Here `σ_box = 1/k`, so the
 hypothesis `|a| > 1/(2k)` says that the emulator's answer is more than `0.5 σ_box` away from
-the box's; by `p1_fail_iff` it is sharp. The width `τ` is unrestricted: the proof only uses
-that the allowance `‖x‖²/τ²` is nonnegative. By `exists_stiffness_offset_in_box` the hypotheses
-can be met with `|a| < τ` for every `τ > 0`, i.e. with `û_emu` strictly inside the parameter
-box.
+the box's; by `p1_fail_iff` it is sharp.
+
+The width `τ` is unrestricted (the case of interest is `τ > 0`): the proof only uses that the
+allowance `‖x‖²/τ²` is nonnegative, so the conclusion does not depend on how the allowance is
+read at `τ = 0`. The rule is stated on the whole space `ℝ`, which is the pre-registered free
+subspace whenever `û_emu = a` is not at a bound (`|a| < τ`); if `a` is at a bound the free
+subspace is `{0}` and nothing is tested there. By `exists_stiffness_offset_in_box` the
+hypotheses can be met with `|a| < τ` for every `τ > 0`, i.e. with `û_emu` strictly inside the
+parameter box.
 
 Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25." and
 "P3, same structure at û_emu: neither INVENTED nor LOST". -/
@@ -657,11 +667,15 @@ emulator `r̃ (u₁,u₂) = (k·u₁, η·sin (M·u₂/η))` on Euclidean `ℝ²
 * `‖r̃ u − r u‖ ≤ η` at every `u`: the whitened forward error is uniformly at most `η`, and
   none of the above depends on how small `η` is.
 
+Since `τ > 0`, the optimum `0` is strictly inside the parameter box `|u_j| ≤ τ`: no coordinate
+is at a bound, so the rule on the whole space, stated here, is the pre-registered P3.
+
 The direction `u₂` is an exact null of the box, so the box optimum is not unique, and the
-emulator misfit has further global minimisers as well; `p1_pass_p3_fail_every_optimum` shows
-that P1 passes and the emulator is INVENTED for every choice of the two optima (see there for
-the reading at an optimum on the edge of the parameter box). `invented_jac2_iff` shows that
-the condition `M > 1/τ` is sharp, and `not_lost_jac2` that the pair is never LOST.
+emulator misfit has further global minimisers as well (`optima_not_unique`): "both optima at
+0" means that `0` is an optimum of both. `p1_pass_p3_fail_every_optimum` shows that P1 passes
+and the emulator is INVENTED for every choice of the two optima (see there for the reading at
+an optimum on the edge of the parameter box). `invented_jac2_iff` shows that the condition
+`M > 1/τ` is sharp, and `not_lost_jac2` that the pair is never LOST.
 
 Changed vs target: the hypothesis `0 < c` is added. The proof does not use it; it only
 excludes `c = 0`, where `qb x / c` would be evaluated by the convention `x / 0 = 0`.
@@ -760,6 +774,81 @@ example := p1_not_imp_p3 (c := 1 / 2) (τ := τPre) (η := 1 / 1000) (by norm_nu
 
 example := p1_not_imp_p3_pre (η := 1 / 1000) (by norm_num)
 
+/-! ### The optima of pair (ii) are not unique, and the choice does not matter -/
+
+/-- Non-uniqueness of the box optimum in example (ii): every point with `u₁ = 0` is a global
+minimiser of the box misfit, whatever its `u₂`. -/
+theorem rBox2_min_of_fst_eq_zero (k : ℝ) {u : E2} (h : u 0 = 0) (v : E2) :
+    chiSq (rBox2 k) u ≤ chiSq (rBox2 k) v := by
+  have h0 : chiSq (rBox2 k) u = 0 := by
+    rw [chiSq_rBox2, h]
+    ring
+  rw [h0]
+  exact chiSq_nonneg _ _
+
+/-- Non-uniqueness of the emulator optimum in example (ii): the ripple vanishes again at
+`u₂ = π·η/M`, so `(0, π·η/M)` is a global minimiser of the emulator misfit
+(`η ≠ 0`, `M ≠ 0`). -/
+theorem rEmu2_min_at_ripple_zero (k : ℝ) {η M : ℝ} (hη : η ≠ 0) (hM : M ≠ 0) (v : E2) :
+    chiSq (rEmu2 k η M) !₂[0, Real.pi * η / M] ≤ chiSq (rEmu2 k η M) v := by
+  have h : M * (Real.pi * η / M) / η = Real.pi := by
+    field_simp
+  have h0 : chiSq (rEmu2 k η M) !₂[0, Real.pi * η / M] = 0 := by
+    rw [chiSq_rEmu2]
+    simp [h]
+  rw [h0]
+  exact chiSq_nonneg _ _
+
+/-- In example (ii) neither optimum is unique: besides `0`, the box misfit is also minimised at
+`e₂` and the emulator misfit at `(0, π·η/M)` (`η ≠ 0`, `M ≠ 0`). So "both optima at 0" means
+that `0` is an optimum of both; `p1_pass_p3_fail_every_optimum` deals with the other
+choices. -/
+theorem optima_not_unique (k : ℝ) {η M : ℝ} (hη : η ≠ 0) (hM : M ≠ 0) :
+    (∃ u : E2, u ≠ 0 ∧ ∀ v, chiSq (rBox2 k) u ≤ chiSq (rBox2 k) v) ∧
+    ∃ u : E2, u ≠ 0 ∧ ∀ v, chiSq (rEmu2 k η M) u ≤ chiSq (rEmu2 k η M) v := by
+  refine ⟨⟨e₂, ?_, rBox2_min_of_fst_eq_zero k e2_zero⟩,
+    ⟨!₂[0, Real.pi * η / M], ?_, rEmu2_min_at_ripple_zero k hη hM⟩⟩
+  · intro h
+    have h1 : e₂ 1 = (0 : E2) 1 := by rw [h]
+    rw [e2_one] at h1
+    simp at h1
+  · intro h
+    have h1 : (!₂[0, Real.pi * η / M] : E2) 1 = (0 : E2) 1 := by rw [h]
+    have h2 : Real.pi * η / M ≠ 0 := by
+      have := Real.pi_ne_zero
+      positivity
+    apply h2
+    simpa using h1
+
+/-- The emulator optima of example (ii) (`η ≠ 0`, `τ > 0`). If `uEmu` does at least as well on
+the emulator misfit as every point of the parameter box `|u_j| ≤ τ`, then the emulator misfit
+vanishes at `uEmu`: `k²·uEmu₁² = 0`, the ripple vanishes, `sin (M·uEmu₂/η) = 0`, and so the
+slope of the ripple there is `±M`. -/
+theorem rEmu2_optimum_spec {τ k η M : ℝ} (hτ : 0 < τ) (hη : η ≠ 0) {uEmu : E2}
+    (hEmu : ∀ u : E2, (∀ i, |u i| ≤ τ) →
+      chiSq (rEmu2 k η M) uEmu ≤ chiSq (rEmu2 k η M) u) :
+    k ^ 2 * uEmu 0 ^ 2 = 0 ∧ Real.sin (M * uEmu 1 / η) = 0 ∧
+      (M * Real.cos (M * uEmu 1 / η)) ^ 2 = M ^ 2 := by
+  have h0in : ∀ i, |(0 : E2) i| ≤ τ := fun i => by simpa using hτ.le
+  have hE0 : chiSq (rEmu2 k η M) uEmu = 0 := by
+    have h := hEmu 0 h0in
+    rw [chiSq_eq_zero_iff.mpr (rEmu2_zero k η M)] at h
+    exact le_antisymm h (chiSq_nonneg _ _)
+  rw [chiSq_rEmu2] at hE0
+  have ha : 0 ≤ k ^ 2 * uEmu 0 ^ 2 := by positivity
+  have hb : 0 ≤ η ^ 2 * Real.sin (M * uEmu 1 / η) ^ 2 := by positivity
+  have hk0 : k ^ 2 * uEmu 0 ^ 2 = 0 := by linarith
+  have hs0 : η ^ 2 * Real.sin (M * uEmu 1 / η) ^ 2 = 0 := by linarith
+  have hsin : Real.sin (M * uEmu 1 / η) ^ 2 = 0 := by
+    rcases mul_eq_zero.mp hs0 with h | h
+    · exact absurd ((pow_eq_zero_iff two_ne_zero).mp h) hη
+    · exact h
+  have hcos : Real.cos (M * uEmu 1 / η) ^ 2 = 1 := by
+    have h := Real.sin_sq_add_cos_sq (M * uEmu 1 / η)
+    linarith
+  refine ⟨hk0, (pow_eq_zero_iff two_ne_zero).mp hsin, ?_⟩
+  rw [mul_pow, hcos, mul_one]
+
 /-- **T5(ii), every choice of optima.** In example (ii) the optima are not unique (the box has
 an exact null direction, and the ripple has many zeros). This theorem shows that the choice
 does not matter. Let `η ≠ 0`, `τ > 0`, `|M| > 1/τ`, `c > 0`. Let `uBox` be ANY point that does
@@ -774,12 +863,13 @@ Then
   `diag(k, M)`;
 * the emulator is INVENTED against the box at `uEmu`.
 
-The INVENTED statement is the full-space rule, which is the pre-registered P3 whenever no
-coordinate of `uEmu` is at a bound. Its witness is the direction `e₂` (`invented_jac2_at_e2`
-applied to the form `diag(k, M)`), so the flag is also raised on the pre-registered free
-subspace whenever the coordinate `u₂` of `uEmu` is not at a bound. An optimum with `u₂`
-exactly at a bound is NOT covered by that reading: there the pre-registered P3 drops `e₂` from
-the free subspace.
+The INVENTED statement is the rule on the whole space, which is the pre-registered P3 whenever
+no coordinate of `uEmu` is at a bound. `invented_free_subspace_every_optimum` gives the
+pre-registered reading "on the subspace of coordinates not at a bound" whenever the coordinate
+`u₂` of `uEmu` is not at a bound, and by `rEmu2_optimum_snd_not_at_bound` that is automatic
+when `sin (M·τ/η) ≠ 0`. An optimum with `u₂` exactly at a bound is NOT covered by that reading:
+there the pre-registered P3 drops `e₂` from the free subspace, and it passes when `c ≤ 1`
+(`no_flag_off_e2`).
 
 Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25." and
 "P3, same structure at û_emu: neither INVENTED nor LOST". -/
@@ -803,24 +893,7 @@ theorem p1_pass_p3_fail_every_optimum {c τ k η M : ℝ} (hc : 0 < c) (hτ : 0 
     have h := hBox 0 h0in
     rw [chiSq_eq_zero_iff.mpr (rBox2_zero k)] at h
     exact le_antisymm h (chiSq_nonneg _ _)
-  have hE0 : chiSq (rEmu2 k η M) uEmu = 0 := by
-    have h := hEmu 0 h0in
-    rw [chiSq_eq_zero_iff.mpr (rEmu2_zero k η M)] at h
-    exact le_antisymm h (chiSq_nonneg _ _)
-  rw [chiSq_rEmu2] at hE0
-  have ha : 0 ≤ k ^ 2 * uEmu 0 ^ 2 := by positivity
-  have hb : 0 ≤ η ^ 2 * Real.sin (M * uEmu 1 / η) ^ 2 := by positivity
-  have hk0 : k ^ 2 * uEmu 0 ^ 2 = 0 := by linarith
-  have hs0 : η ^ 2 * Real.sin (M * uEmu 1 / η) ^ 2 = 0 := by linarith
-  have hsin : Real.sin (M * uEmu 1 / η) ^ 2 = 0 := by
-    rcases mul_eq_zero.mp hs0 with h | h
-    · exact absurd ((pow_eq_zero_iff two_ne_zero).mp h) hη
-    · exact h
-  have hcos : Real.cos (M * uEmu 1 / η) ^ 2 = 1 := by
-    have h := Real.sin_sq_add_cos_sq (M * uEmu 1 / η)
-    linarith
-  have hsq : (M * Real.cos (M * uEmu 1 / η)) ^ 2 = M ^ 2 := by
-    rw [mul_pow, hcos, mul_one]
+  obtain ⟨hk0, -, hsq⟩ := rEmu2_optimum_spec hτ hη hEmu
   have habs : |M * Real.cos (M * uEmu 1 / η)| = |M| :=
     (sq_eq_sq_iff_abs_eq_abs _ _).mp hsq
   refine ⟨?_, hasFDerivAt_rBox2 k uEmu, hasFDerivAt_rEmu2 k M hη uEmu,
@@ -836,6 +909,92 @@ example :=
       rw [div_lt_iff₀ τPre_pos, abs_neg, abs_of_pos (by norm_num : (0 : ℝ) < 3)]
       linarith [one_third_lt_τPre])
     (fun u _ => rBox2_min 1 u) (fun u _ => rEmu2_min 1 (1 / 100) (-3) u)
+
+/-- **T5(ii), every choice of the emulator optimum, on the free subspace.** Setting of
+`p1_pass_p3_fail_every_optimum`. If the coordinate `u₂` of the emulator optimum `uEmu` is not
+at a bound (`|uEmu₂| ≠ τ`), then the INVENTED inequality holds at a direction `x` of the
+pre-registered free subspace at `uEmu`, that is, a direction whose coordinate `x_i` vanishes
+whenever the coordinate `uEmu_i` is at a bound (`|uEmu_i| = τ`). The direction is `e₂`. So P3
+also fails in the pre-registered reading "on the subspace of coordinates not at a bound", and
+not only for the rule on the whole space.
+
+By `rEmu2_optimum_snd_not_at_bound` the hypothesis `|uEmu₂| ≠ τ` holds at every emulator
+optimum as soon as `sin (M·τ/η) ≠ 0`. By `no_flag_off_e2` it cannot be dropped when `c ≤ 1`:
+if `u₂` is at a bound, every direction of the free subspace has `x₂ = 0`, and no such
+direction satisfies the inequality.
+
+Pre-registration: "P3, same structure at û_emu: neither INVENTED nor LOST, on the subspace of
+coordinates not at a bound." -/
+theorem invented_free_subspace_every_optimum {c τ k η M : ℝ} (hc : 0 < c) (hτ : 0 < τ)
+    (hη : η ≠ 0) (hM : 1 / τ < |M|) {uEmu : E2}
+    (hEmu : ∀ u : E2, (∀ i, |u i| ≤ τ) →
+      chiSq (rEmu2 k η M) uEmu ≤ chiSq (rEmu2 k η M) u)
+    (hfree : |uEmu 1| ≠ τ) :
+    ∃ x : E2, (∀ i, |uEmu i| = τ → x i = 0) ∧
+      fisherForm (jac2 k (M * Real.cos (M * uEmu 1 / η))) x >
+        fisherForm (jac2 k 0) x / c + ‖x‖ ^ 2 / τ ^ 2 := by
+  obtain ⟨-, -, hsq⟩ := rEmu2_optimum_spec hτ hη hEmu
+  refine ⟨e₂, Fin.forall_fin_two.mpr ⟨fun _ => e2_zero, fun h => absurd h hfree⟩, ?_⟩
+  rw [fisherForm_jac2_congr k hsq]
+  exact invented_jac2_at_e2 hc hτ hM k
+
+/-- For generic parameters no emulator optimum of example (ii) has its coordinate `u₂` at a
+bound: if `sin (M·τ/η) ≠ 0`, the ripple does not vanish at `u₂ = ±τ` (`η ≠ 0`, `τ > 0`). -/
+theorem rEmu2_optimum_snd_not_at_bound {τ k η M : ℝ} (hτ : 0 < τ) (hη : η ≠ 0)
+    (hgen : Real.sin (M * τ / η) ≠ 0) {uEmu : E2}
+    (hEmu : ∀ u : E2, (∀ i, |u i| ≤ τ) →
+      chiSq (rEmu2 k η M) uEmu ≤ chiSq (rEmu2 k η M) u) :
+    |uEmu 1| ≠ τ := by
+  intro habs
+  obtain ⟨-, hsin, -⟩ := rEmu2_optimum_spec hτ hη hEmu
+  rcases (abs_eq hτ.le).mp habs with h | h
+  · rw [h] at hsin
+    exact hgen hsin
+  · rw [h] at hsin
+    have h2 : M * -τ / η = -(M * τ / η) := by ring
+    rw [h2, Real.sin_neg, neg_eq_zero] at hsin
+    exact hgen hsin
+
+/-- The edge case left out by `invented_free_subspace_every_optimum` is real. On the directions
+with `x₂ = 0` the emulator form `diag(k², m²)` and the box form `diag(k², 0)` coincide, so
+neither the INVENTED nor the LOST inequality holds there (`0 < c ≤ 1`). Hence at an emulator
+optimum whose coordinate `u₂` sits exactly on a bound, where the pre-registered free subspace
+drops `e₂`, P3 passes. Such an optimum exists only when `sin (M·τ/η) = 0`
+(`rEmu2_optimum_snd_not_at_bound`); for instance `(0, π·η/M)` when `π·η/M = τ`
+(`rEmu2_min_at_ripple_zero`). -/
+theorem no_flag_off_e2 {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (τ k m : ℝ) {x : E2} (hx : x 1 = 0) :
+    fisherForm (jac2 k m) x ≤ fisherForm (jac2 k 0) x / c + ‖x‖ ^ 2 / τ ^ 2 ∧
+    fisherForm (jac2 k 0) x ≤ fisherForm (jac2 k m) x / c + ‖x‖ ^ 2 / τ ^ 2 := by
+  have hq : 0 ≤ k ^ 2 * x 0 ^ 2 := by positivity
+  have h1 : k ^ 2 * x 0 ^ 2 ≤ k ^ 2 * x 0 ^ 2 / c := by
+    rw [le_div_iff₀ hc]
+    nlinarith
+  have h2 : 0 ≤ ‖x‖ ^ 2 / τ ^ 2 := by positivity
+  have hm : fisherForm (jac2 k m) x = k ^ 2 * x 0 ^ 2 := by
+    rw [fisherForm_jac2, hx]
+    ring
+  have h0 : fisherForm (jac2 k 0) x = k ^ 2 * x 0 ^ 2 := by
+    rw [fisherForm_jac2, hx]
+    ring
+  rw [hm, h0]
+  exact ⟨by linarith, by linarith⟩
+
+-- Non-vacuity of `invented_free_subspace_every_optimum` and of
+-- `rEmu2_optimum_snd_not_at_bound`: `c = cPre`, `τ = 1`, `k = 1`, `η = 1`, `M = 2`, emulator
+-- optimum `0`. Here `sin (M·τ/η) = sin 2 ≠ 0` because `0 < 2 < π`.
+example :=
+  invented_free_subspace_every_optimum (c := cPre) (τ := 1) (k := 1) (η := 1) (M := 2)
+    (uEmu := 0) cPre_pos one_pos one_ne_zero
+    (by rw [abs_of_pos (by norm_num : (0 : ℝ) < 2)]; norm_num)
+    (fun u _ => rEmu2_min 1 1 2 u) (by simp)
+
+example {uEmu : E2}
+    (hEmu : ∀ u : E2, (∀ i, |u i| ≤ 1) → chiSq (rEmu2 1 1 2) uEmu ≤ chiSq (rEmu2 1 1 2) u) :
+    |uEmu 1| ≠ 1 := by
+  refine rEmu2_optimum_snd_not_at_bound (k := 1) (M := 2) one_pos one_ne_zero ?_ hEmu
+  have h : (2 : ℝ) * 1 / 1 = 2 := by norm_num
+  rw [h]
+  exact (Real.sin_pos_of_pos_of_lt_pi (by norm_num) (by linarith [Real.pi_gt_three])).ne'
 
 end TwoDim
 
