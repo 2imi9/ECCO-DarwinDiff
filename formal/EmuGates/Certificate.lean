@@ -27,14 +27,18 @@ What is proved, for general `0 < c < 1` and `0 < τ` (the pre-registered instanc
   reads `δ * τ ≤ 3/5`; with `τ = ln 1.5` it holds whenever `‖E‖ ≤ 1.479`.
 * `certificate_sharp`, `certificate_sharp_lost`, `certificate_iff` (sharpness). For every `δ`
   with `δ * τ > √(1 - c)` there are `J`, `E` on `ℝ` with `‖E‖ = δ` for which INVENTED holds
-  (`E = δ`, `J = δ c / (1 - c)`), and a mirror pair for which LOST holds. So `δ * τ ≤ √(1 - c)`
-  is exactly the set of error levels that certify the gate for every Jacobian. This is a
-  worst case over `J`: for one particular `J` a larger error may still pass.
+  (`E = δ`, `J = δ c / (1 - c)`, see `invented_extremal`), and a mirror pair for which LOST
+  holds. So `δ * τ ≤ √(1 - c)` is exactly the set of error levels that certify the gate for
+  every Jacobian. This is a worst case over `J`: for one particular `J` a larger error may
+  still pass (`not_flagged_of_zero_jacobian`).
 * Restriction to a subspace (`opNorm_comp_subtypeL_le`, `not_invented_restrict`,
   `not_lost_restrict`, `certificate_restrict`, `certificate_free`, `certificate_P3`).
   Restricting `J` and `E` to a subspace `S` cannot increase `‖E‖`, and restricting the two
   forms cannot create a flag, so the certificate survives the restriction to the free subspace
-  on which P3 is evaluated.
+  on which P3 is evaluated (`freeSubspace`, `freeSubspace_eq_span`).
+* A convenience beyond the target claim (`opNorm_le_sqrt_sum_sq_columns`,
+  `certificate_of_columns`): on `ℝ^d` the hypothesis `‖E‖ ≤ δ` follows from a bound on the
+  summed squared column norms of `E`.
 
 Scope. These are statements about the rule. Nothing here shows that any emulator satisfies the
 bound `‖E‖ ≤ δ` on real data.
@@ -183,8 +187,8 @@ example :
     (by rw [norm_smul, ContinuousLinearMap.norm_id]; norm_num) (by norm_num)
 
 /-- The certificate with the condition squared, which avoids the square root:
-`‖E‖ ≤ δ` and `(δ * τ)² ≤ 1 - c` give neither INVENTED nor LOST. (Equivalent to `certificate`
-because `δ * τ ≥ 0`.) -/
+`‖E‖ ≤ δ` and `(δ * τ)² ≤ 1 - c` give neither INVENTED nor LOST. (Since `δ * τ ≥ 0` this
+hypothesis is the same condition as `δ * τ ≤ √(1 - c)`.) -/
 theorem certificate_of_sq_le {c τ δ : ℝ} (hc0 : 0 < c) (hc1 : c < 1) (hτ : 0 < τ)
     (J E : V →L[ℝ] W) (hE : ‖E‖ ≤ δ) (hδ : (δ * τ) ^ 2 ≤ 1 - c) :
     ¬ Invented c τ (fisherForm (J + E)) (fisherForm J) ∧
@@ -209,19 +213,33 @@ theorem certificate_sub {c τ δ : ℝ} (hc0 : 0 < c) (hc1 : c < 1) (hτ : 0 < �
 `certificate` reads `δ * τ ≤ 3/5`, because `√(1 - 16/25) = 3/5`.
 
 Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64 (sensitivity rows 0.72
-and 0.5)". -/
+and 0.5); …". -/
 theorem certificate_cPre {τ δ : ℝ} (hτ : 0 < τ) (J E : V →L[ℝ] W) (hE : ‖E‖ ≤ δ)
     (hδ : δ * τ ≤ 3 / 5) :
     ¬ Invented cPre τ (fisherForm (J + E)) (fisherForm J) ∧
       ¬ Lost cPre τ (fisherForm (J + E)) (fisherForm J) :=
   certificate cPre_pos cPre_lt_one hτ J E hE (by rw [sqrt_one_sub_cPre]; exact hδ)
 
+/-- Non-vacuity of `certificate_cPre`, on the boundary: `τ = 1`, error `3/5` (so `δ * τ = 3/5`
+exactly), box Jacobian `7`. -/
+example :
+    ¬ Invented cPre 1
+        (fisherForm ((7 : ℝ) • ContinuousLinearMap.id ℝ ℝ
+          + (3 / 5 : ℝ) • ContinuousLinearMap.id ℝ ℝ))
+        (fisherForm ((7 : ℝ) • ContinuousLinearMap.id ℝ ℝ)) ∧
+      ¬ Lost cPre 1
+        (fisherForm ((7 : ℝ) • ContinuousLinearMap.id ℝ ℝ
+          + (3 / 5 : ℝ) • ContinuousLinearMap.id ℝ ℝ))
+        (fisherForm ((7 : ℝ) • ContinuousLinearMap.id ℝ ℝ)) :=
+  certificate_cPre (δ := 3 / 5) one_pos _ _
+    (by rw [norm_smul, ContinuousLinearMap.norm_id]; norm_num) (by norm_num)
+
 /-- **T2 (certificate, pre-registered instance).** With the pre-registered constants
 `c = cPre = 0.64` and `τ = τPre = ln 1.5`: if the Jacobian error satisfies `‖E‖ * ln 1.5 ≤ 3/5`
 then the Fisher forms of `J + E` and `J` are neither INVENTED nor LOST.
 
 Pre-registration: "INVENTED if F_emu ⋠ F_box/0.64 + I/τ²." "LOST if F_box ⋠ F_emu/0.64 + I/τ².
-The mirror image." "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64". -/
+The mirror image." "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64 …". -/
 theorem certificate_pre (J E : V →L[ℝ] W) (hE : ‖E‖ * τPre ≤ 3 / 5) :
     ¬ Invented cPre τPre (fisherForm (J + E)) (fisherForm J) ∧
       ¬ Lost cPre τPre (fisherForm (J + E)) (fisherForm J) :=
@@ -259,7 +277,7 @@ variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
 neither INVENTED nor LOST. (The exact threshold is `0.6 / ln 1.5`; `1.479` is below it and
 `1.48` is above it, see `certificate_pre_sharp_numeric`.)
 
-Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64". -/
+Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64 …". -/
 theorem certificate_pre_numeric (J E : V →L[ℝ] W) (hE : ‖E‖ ≤ 1.479) :
     ¬ Invented cPre τPre (fisherForm (J + E)) (fisherForm J) ∧
       ¬ Lost cPre τPre (fisherForm (J + E)) (fisherForm J) := by
@@ -268,7 +286,22 @@ theorem certificate_pre_numeric (J E : V →L[ℝ] W) (hE : ‖E‖ ≤ 1.479) :
   norm_num at h ⊢
   linarith
 
-/-- Non-vacuity of the pre-registered certificate in `ℝ²`: any box Jacobian `J`, with the
+/-- Non-vacuity of `certificate_pre` on `ℝ`: box Jacobian `3`, error `1`, and
+`1 * ln 1.5 ≤ 3/5`. -/
+example :
+    ¬ Invented cPre τPre
+        (fisherForm ((3 : ℝ) • ContinuousLinearMap.id ℝ ℝ + ContinuousLinearMap.id ℝ ℝ))
+        (fisherForm ((3 : ℝ) • ContinuousLinearMap.id ℝ ℝ)) ∧
+      ¬ Lost cPre τPre
+        (fisherForm ((3 : ℝ) • ContinuousLinearMap.id ℝ ℝ + ContinuousLinearMap.id ℝ ℝ))
+        (fisherForm ((3 : ℝ) • ContinuousLinearMap.id ℝ ℝ)) := by
+  refine certificate_pre _ _ ?_
+  have h := τPre_lt
+  rw [ContinuousLinearMap.norm_id, one_mul]
+  norm_num at h
+  linarith
+
+/-- Non-vacuity of `certificate_pre_numeric` in `ℝ²`: any box Jacobian `J`, with the
 identity as Jacobian error (operator norm at most `1`, not zero). -/
 example (J : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2)) :
     ¬ Invented cPre τPre
@@ -328,9 +361,23 @@ theorem sharp_ineq {c τ δ : ℝ} (hc0 : 0 < c) (hc1 : c < 1) (hτ : 0 < τ)
     positivity
   linarith
 
+/-- The extremal pair, direction by direction: for `δ * τ > √(1 - c)`, the box Jacobian
+`J = (δ c / (1 - c)) • id` with the error `E = δ • id` violates the rule in every nonzero
+direction `x`: `‖(J + E) x‖² > ‖J x‖² / c + ‖x‖² / τ²`. -/
+theorem extremal_gt {c τ δ : ℝ} (hc0 : 0 < c) (hc1 : c < 1) (hτ : 0 < τ)
+    (hδ : Real.sqrt (1 - c) < δ * τ) {x : V} (hx : x ≠ 0) :
+    fisherForm ((δ * c / (1 - c)) • ContinuousLinearMap.id ℝ V) x / c + ‖x‖ ^ 2 / τ ^ 2
+      < fisherForm ((δ * c / (1 - c)) • ContinuousLinearMap.id ℝ V
+        + δ • ContinuousLinearMap.id ℝ V) x := by
+  have hn : 0 < ‖x‖ := norm_pos_iff.mpr hx
+  rw [← add_smul, fisherForm_smul_id, fisherForm_smul_id]
+  have h := sharp_ineq hc0 hc1 hτ hδ
+  calc (δ * c / (1 - c)) ^ 2 * ‖x‖ ^ 2 / c + ‖x‖ ^ 2 / τ ^ 2
+      = ((δ * c / (1 - c)) ^ 2 / c + 1 / τ ^ 2) * ‖x‖ ^ 2 := by ring
+    _ < (δ * c / (1 - c) + δ) ^ 2 * ‖x‖ ^ 2 := by gcongr
+
 /-- The extremal pair is flagged. On any space with a nonzero vector, for `δ * τ > √(1 - c)`,
-the box Jacobian `J = (δ c / (1 - c)) • id` with the error `E = δ • id` is INVENTED (in every
-nonzero direction, in fact). -/
+the box Jacobian `J = (δ c / (1 - c)) • id` with the error `E = δ • id` is INVENTED. -/
 theorem invented_extremal [Nontrivial V] {c τ δ : ℝ} (hc0 : 0 < c) (hc1 : c < 1) (hτ : 0 < τ)
     (hδ : Real.sqrt (1 - c) < δ * τ) :
     Invented c τ
@@ -338,13 +385,7 @@ theorem invented_extremal [Nontrivial V] {c τ δ : ℝ} (hc0 : 0 < c) (hc1 : c 
         + δ • ContinuousLinearMap.id ℝ V))
       (fisherForm ((δ * c / (1 - c)) • ContinuousLinearMap.id ℝ V)) := by
   obtain ⟨x, hx⟩ := exists_ne (0 : V)
-  have hn : 0 < ‖x‖ := norm_pos_iff.mpr hx
-  refine ⟨x, ?_⟩
-  rw [← add_smul, fisherForm_smul_id, fisherForm_smul_id]
-  have h := sharp_ineq hc0 hc1 hτ hδ
-  calc (δ * c / (1 - c)) ^ 2 * ‖x‖ ^ 2 / c + ‖x‖ ^ 2 / τ ^ 2
-      = ((δ * c / (1 - c)) ^ 2 / c + 1 / τ ^ 2) * ‖x‖ ^ 2 := by ring
-    _ < (δ * c / (1 - c) + δ) ^ 2 * ‖x‖ ^ 2 := by gcongr
+  exact ⟨x, extremal_gt hc0 hc1 hτ hδ hx⟩
 
 /-- At the threshold itself, `δ * τ = √(1 - c)`, the extremal pair sits exactly on the rule:
 `F_emu = F_box / c + I / τ²` in every direction. So it is not flagged (as `certificate` says),
@@ -434,6 +475,23 @@ example :
   rw [← add_smul, fisherForm_smul_id, fisherForm_smul_id]
   norm_num
 
+/-- Non-vacuity of `certificate_sharp_lost`: `c = 16/25`, `τ = 1`, `δ = 1`. -/
+example :
+    ∃ J E : ℝ →L[ℝ] ℝ, ‖E‖ = 1 ∧ Lost (16 / 25) 1 (fisherForm (J + E)) (fisherForm J) :=
+  certificate_sharp_lost (by norm_num) (by norm_num) one_pos (by norm_num)
+
+/-- The mirror instance checked by hand: box Jacobian `25/9`, error `-1` (emulator Jacobian
+`16/9`), direction `x = 1`. The box holds `625/81`, more than `400/81 + 1`. -/
+example :
+    Lost (16 / 25) 1
+      (fisherForm ((25 / 9 : ℝ) • ContinuousLinearMap.id ℝ ℝ
+        + (-1 : ℝ) • ContinuousLinearMap.id ℝ ℝ))
+      (fisherForm ((25 / 9 : ℝ) • ContinuousLinearMap.id ℝ ℝ)) := by
+  rw [lost_iff_invented_swap]
+  refine ⟨1, ?_⟩
+  rw [← add_smul, fisherForm_smul_id, fisherForm_smul_id]
+  norm_num
+
 /-- **T2 (sharp threshold).** Certificate and sharpness together: on a normed space `V` with a
 nonzero vector, an error level `δ` certifies the structure gate for every box Jacobian `J` and
 every error `E` with `‖E‖ ≤ δ` if and only if `δ * τ ≤ √(1 - c)`.
@@ -458,7 +516,7 @@ theorem certificate_iff (V : Type*) [NormedAddCommGroup V] [NormedSpace ℝ V] [
 `δ` with `δ * ln 1.5 > 3/5` there are `J`, `E` on `ℝ` with `‖E‖ = δ` for which INVENTED holds.
 
 Pre-registration: "INVENTED if F_emu ⋠ F_box/0.64 + I/τ²." "Thresholds: σ_f = τ = ln 1.5;
-structural factor 0.64". -/
+structural factor 0.64 …". -/
 theorem certificate_sharp_pre {δ : ℝ} (hδ : 3 / 5 < δ * τPre) :
     ∃ J E : ℝ →L[ℝ] ℝ, ‖E‖ = δ ∧ Invented cPre τPre (fisherForm (J + E)) (fisherForm J) :=
   certificate_sharp cPre_pos cPre_lt_one τPre_pos (by rw [sqrt_one_sub_cPre]; exact hδ)
@@ -467,7 +525,7 @@ theorem certificate_sharp_pre {δ : ℝ} (hδ : 3 / 5 < δ * τPre) :
 `τ = ln 1.5` a Jacobian error of operator norm `1.48` can already be flagged INVENTED, while
 `1.479` cannot (`certificate_pre_numeric`).
 
-Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64". -/
+Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64 …". -/
 theorem certificate_pre_sharp_numeric :
     ∃ J E : ℝ →L[ℝ] ℝ, ‖E‖ = 1.48 ∧
       Invented cPre τPre (fisherForm (J + E)) (fisherForm J) := by
@@ -485,6 +543,15 @@ example (δ : ℝ) :
       δ * τPre ≤ 3 / 5 := by
   rw [← sqrt_one_sub_cPre]
   exact certificate_iff ℝ cPre_pos cPre_lt_one τPre_pos
+
+/-- The same sharp threshold in `ℝ²`. -/
+example (δ : ℝ) :
+    (∀ J E : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2), ‖E‖ ≤ δ →
+        ¬ Invented cPre τPre (fisherForm (J + E)) (fisherForm J) ∧
+          ¬ Lost cPre τPre (fisherForm (J + E)) (fisherForm J)) ↔
+      δ * τPre ≤ 3 / 5 := by
+  rw [← sqrt_one_sub_cPre]
+  exact certificate_iff _ cPre_pos cPre_lt_one τPre_pos
 
 /-- The threshold is a worst case over the box Jacobian; the certificate is sufficient, not
 necessary, for one particular `J`. With the box Jacobian `J = 0`, every error with
@@ -602,7 +669,7 @@ theorem certificate_of_restricted_error (S : Submodule ℝ V) {c τ δ : ℝ} (h
 Jacobian error on the whole space satisfies `‖E‖ ≤ δ` with `δ * τ ≤ √(1 - c)`, then for every
 subspace `S` the Fisher forms of the restricted Jacobians `(J + E)|_S` and `J|_S` are neither
 INVENTED nor LOST on `S`. By `fisherForm_comp_subtypeL` these are the restrictions to `S` of
-the two Fisher forms.
+the two Fisher forms (`certificate_restrict_forms` states the conclusion that way).
 
 Pre-registration: "P3, same structure at û_emu: neither INVENTED nor LOST, on the subspace of
 coordinates not at a bound." -/
@@ -612,11 +679,25 @@ theorem certificate_restrict (S : Submodule ℝ V) {c τ δ : ℝ} (hc0 : 0 < c)
       ¬ Lost c τ (fisherForm ((J + E).comp S.subtypeL)) (fisherForm (J.comp S.subtypeL)) :=
   certificate_of_restricted_error S hc0 hc1 hτ J E ((opNorm_comp_subtypeL_le S E).trans hE) hδ
 
+/-- The conclusion of `certificate_restrict` written with the restricted quadratic forms, and
+obtained the other way: first the certificate on the whole space, then
+`not_invented_restrict` and `not_lost_restrict`. -/
+theorem certificate_restrict_forms (S : Submodule ℝ V) {c τ δ : ℝ} (hc0 : 0 < c)
+    (hc1 : c < 1) (hτ : 0 < τ) (J E : V →L[ℝ] W) (hE : ‖E‖ ≤ δ)
+    (hδ : δ * τ ≤ Real.sqrt (1 - c)) :
+    ¬ Invented c τ (fun x : S => fisherForm (J + E) x) (fun x : S => fisherForm J x) ∧
+      ¬ Lost c τ (fun x : S => fisherForm (J + E) x) (fun x : S => fisherForm J x) :=
+  have h := certificate hc0 hc1 hτ J E hE hδ
+  ⟨not_invented_restrict S h.1, not_lost_restrict S h.2⟩
+
 /-! ### The free subspace of P3 -/
 
 /-- The free subspace of `ℝ^d`: the vectors that vanish on every coordinate that sits at a
 bound. It is the span of the coordinate directions not at a bound (`freeSubspace_eq_span`).
-`atBound` is the set of coordinates at a bound (in the setting, the `j` with `|u_j| = τ`). -/
+`atBound` is the set of coordinates at a bound (in the setting, the `j` with `|u_j| = τ`).
+(Matrix reading, not proved in this file: restricting a quadratic form `xᵀ F x` to this
+subspace amounts to deleting the rows and columns of `F` that belong to coordinates at a
+bound.) -/
 def freeSubspace {d : ℕ} (atBound : Set (Fin d)) : Submodule ℝ (EuclideanSpace ℝ (Fin d)) where
   carrier := {x | ∀ i ∈ atBound, x i = 0}
   add_mem' := by
@@ -629,6 +710,7 @@ def freeSubspace {d : ℕ} (atBound : Set (Fin d)) : Submodule ℝ (EuclideanSpa
     intro a x hx i hi
     simp [hx i hi]
 
+/-- Membership in the free subspace: every coordinate at a bound is zero. -/
 theorem mem_freeSubspace {d : ℕ} {atBound : Set (Fin d)} {x : EuclideanSpace ℝ (Fin d)} :
     x ∈ freeSubspace atBound ↔ ∀ i ∈ atBound, x i = 0 :=
   Iff.rfl
@@ -705,7 +787,7 @@ theorem certificate_P3 {d : ℕ} (atBound : Set (Fin d))
 
 /-- Non-vacuity of `certificate_P3` in `ℝ²` with coordinate `1` at a bound: any box Jacobian
 `J`, the identity as error (`‖id‖ * ln 1.5 ≤ 3/5`). The free subspace is not trivial: it
-contains `e_0` (next example). -/
+contains `e_0` and not `e_1` (the two examples after the next). -/
 example (J : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2)) :
     ¬ Invented cPre τPre
         (fisherForm ((J + ContinuousLinearMap.id ℝ (EuclideanSpace ℝ (Fin 2))).comp
@@ -723,12 +805,92 @@ example (J : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2)) :
   norm_num at h2
   nlinarith
 
+/-- Non-vacuity of `not_invented_restrict` (route ii): the whole-space certificate for the same
+pair, then the restriction of the two forms to the free subspace. -/
+example (J : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2)) :
+    ¬ Invented cPre τPre
+        (fun x : freeSubspace ({1} : Set (Fin 2)) =>
+          fisherForm (J + ContinuousLinearMap.id ℝ (EuclideanSpace ℝ (Fin 2))) x)
+        (fun x : freeSubspace ({1} : Set (Fin 2)) => fisherForm J x) :=
+  not_invented_restrict _
+    (certificate_pre_numeric J _ (ContinuousLinearMap.norm_id_le.trans (by norm_num))).1
+
+/-- Non-vacuity of `not_lost_restrict`, same pair. -/
+example (J : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2)) :
+    ¬ Lost cPre τPre
+        (fun x : freeSubspace ({1} : Set (Fin 2)) =>
+          fisherForm (J + ContinuousLinearMap.id ℝ (EuclideanSpace ℝ (Fin 2))) x)
+        (fun x : freeSubspace ({1} : Set (Fin 2)) => fisherForm J x) :=
+  not_lost_restrict _
+    (certificate_pre_numeric J _ (ContinuousLinearMap.norm_id_le.trans (by norm_num))).2
+
 example : EuclideanSpace.single (0 : Fin 2) (1 : ℝ) ∈ freeSubspace ({1} : Set (Fin 2)) :=
   (single_mem_freeSubspace 0).mpr (by simp)
 
 example : EuclideanSpace.single (1 : Fin 2) (1 : ℝ) ∉ freeSubspace ({1} : Set (Fin 2)) :=
   fun h => (single_mem_freeSubspace 1).mp h rfl
 
+/-- `opNorm_comp_subtypeL_le` at a concrete subspace. -/
+example (E : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 3)) :
+    ‖E.comp (freeSubspace {1}).subtypeL‖ ≤ ‖E‖ :=
+  opNorm_comp_subtypeL_le _ E
+
 end Restrict
+
+/-! ## A checkable sufficient condition for `‖E‖ ≤ δ` on `ℝ^d`
+
+This part goes beyond the target claim. It is a convenience and it is not sharp. -/
+
+section Columns
+
+variable {W : Type*} [NormedAddCommGroup W] [NormedSpace ℝ W]
+
+/-- On `ℝ^d` the operator norm of `E` is at most the root of its summed squared column norms.
+Column `j` is `E e_j`, the error in the whitened sensitivity to parameter `j`. (When the output
+space is Euclidean too, the sum is the squared Frobenius norm of the matrix of `E`.) -/
+theorem opNorm_le_sqrt_sum_sq_columns {d : ℕ} (E : EuclideanSpace ℝ (Fin d) →L[ℝ] W) :
+    ‖E‖ ≤ Real.sqrt (∑ j, ‖E (EuclideanSpace.single j 1)‖ ^ 2) := by
+  refine E.opNorm_le_bound (Real.sqrt_nonneg _) fun x => ?_
+  have hsum : x = ∑ j, x j • EuclideanSpace.single j (1 : ℝ) := by
+    have h := (EuclideanSpace.basisFun (Fin d) ℝ).sum_repr x
+    simpa using h.symm
+  have h1 : ‖E x‖ ≤ ∑ j, |x j| * ‖E (EuclideanSpace.single j 1)‖ := by
+    conv_lhs => rw [hsum, map_sum]
+    refine (norm_sum_le _ _).trans (le_of_eq ?_)
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [map_smul, norm_smul, Real.norm_eq_abs]
+  have h2 : ∑ j, |x j| * ‖E (EuclideanSpace.single j 1)‖
+      ≤ Real.sqrt (∑ j, |x j| ^ 2) * Real.sqrt (∑ j, ‖E (EuclideanSpace.single j 1)‖ ^ 2) :=
+    Real.sum_mul_le_sqrt_mul_sqrt _ _ _
+  have h3 : ‖x‖ = Real.sqrt (∑ j, |x j| ^ 2) := by
+    rw [EuclideanSpace.norm_eq]
+    simp
+  rw [h3, mul_comm]
+  exact h1.trans h2
+
+/-- The certificate from column errors: if the squared column norms of the Jacobian error sum
+to at most `(1 - c) / τ²`, written `(∑ j, ‖E e_j‖²) * τ² ≤ 1 - c`, then the Fisher forms of
+`J + E` and `J` are neither INVENTED nor LOST. Sufficient, not sharp. -/
+theorem certificate_of_columns {d : ℕ} {c τ : ℝ} (hc0 : 0 < c) (hc1 : c < 1) (hτ : 0 < τ)
+    (J E : EuclideanSpace ℝ (Fin d) →L[ℝ] W)
+    (h : (∑ j, ‖E (EuclideanSpace.single j 1)‖ ^ 2) * τ ^ 2 ≤ 1 - c) :
+    ¬ Invented c τ (fisherForm (J + E)) (fisherForm J) ∧
+      ¬ Lost c τ (fisherForm (J + E)) (fisherForm J) := by
+  have hs : 0 ≤ ∑ j, ‖E (EuclideanSpace.single j 1)‖ ^ 2 :=
+    Finset.sum_nonneg fun j _ => sq_nonneg _
+  refine certificate_of_sq_le hc0 hc1 hτ J E (opNorm_le_sqrt_sum_sq_columns E) ?_
+  rw [mul_pow, Real.sq_sqrt hs]
+  exact h
+
+/-- `certificate_of_columns` at the pre-registered constants: the condition reads
+`(∑ j, ‖E e_j‖²) * (ln 1.5)² ≤ 9/25`. -/
+example (J E : EuclideanSpace ℝ (Fin 3) →L[ℝ] EuclideanSpace ℝ (Fin 5))
+    (h : (∑ j, ‖E (EuclideanSpace.single j 1)‖ ^ 2) * τPre ^ 2 ≤ 9 / 25) :
+    ¬ Invented cPre τPre (fisherForm (J + E)) (fisherForm J) ∧
+      ¬ Lost cPre τPre (fisherForm (J + E)) (fisherForm J) :=
+  certificate_of_columns cPre_pos cPre_lt_one τPre_pos J E
+    (by rw [show (1 : ℝ) - cPre = 9 / 25 by norm_num [cPre]]; exact h)
+
+end Columns
 
 end EmuGates.Certificate
