@@ -13,7 +13,8 @@ Pure Boolean / counting facts about the per-AOI "at least 2 of 3" rule. What is 
   leg `c` passes, the seeds passing the 2-of-3 rule are exactly the seeds on which `a` or `b`
   passes (`filter_two_of_three_eq`), so the two counts are equal.
 * `card_two_of_three_robust` (robustness): if leg `c` fails on at most `m` seeds, then
-  `#(2-of-3) ≤ #(a or b) ≤ #(2-of-3) + m`. The gap is exactly the number of seeds on which `c`
+  `#(2-of-3) ≤ #(a or b) ≤ #(2-of-3) + m`, and the two rules give different verdicts on at most
+  `m` seeds (`card_verdicts_differ_le`). The gap is exactly the number of seeds on which `c`
   fails and `a`, `b` disagree (`card_one_of_two_eq_add`), so the counts agree iff there is no
   such seed (`card_two_of_three_eq_iff`), and the bound `m` is attained (`robust_bound_sharp`).
 
@@ -21,7 +22,9 @@ Project wording this backs: "The per-AOI ≥2-of-3 rule is close to degenerate: 
 in 99–100 of 100 seeds, a free vote, so ≥2-of-3 collapses to ≥1-of-{the other two}."
 
 Scope. This is the logical step only. Whether a basin really passes on (almost) every seed is
-an empirical input (the hypotheses `hc`, `hm`, `hpass` below) and is not shown here.
+an empirical input (the hypotheses `hc`, `hm`, `hpass`, `h99` below) and is not shown here.
+The sentence above is project wording about the per-AOI grading rule; the pre-registration
+excerpt on the gates G-d / G-c states no 2-of-3 rule, and nothing here concerns INVENTED / LOST.
 
 Conventions. `a b c` are Boolean legs, `true` = the leg passes; here `c` is a leg, not the
 structural factor `c` of `EmuGates.Basic`. No threshold (`cPre`, `τPre`) occurs in this file, so
@@ -126,10 +129,11 @@ theorem or_of_two_of_three {a b c : Bool} (h : 2 ≤ [a, b, c].count true) : (a 
   revert h
   cases a <;> cases b <;> cases c <;> decide
 
-/-- Where the two rules disagree: "`a` or `b`" passes while 2-of-3 fails exactly when leg `c`
-fails and exactly one of `a`, `b` passes. -/
-theorem or_and_not_two_of_three_iff (a b c : Bool) :
-    ((a || b) = true ∧ ¬ 2 ≤ [a, b, c].count true) ↔ (c = false ∧ a ≠ b) := by
+/-- Exactly where the two rules disagree: the 2-of-3 verdict differs from the "`a` or `b`"
+verdict if and only if leg `c` fails and exactly one of `a`, `b` passes. (By
+`or_of_two_of_three` the disagreement is then always "1-of-2 passes, 2-of-3 fails".) -/
+theorem verdicts_differ_iff (a b c : Bool) :
+    ¬ (2 ≤ [a, b, c].count true ↔ (a || b) = true) ↔ (c = false ∧ a ≠ b) := by
   cases a <;> cases b <;> cases c <;> decide
 
 /-! ## One seed: decidable propositions -/
@@ -183,6 +187,16 @@ example (S : Finset Seed) (p : Seed → Prop) [DecidablePred p] :
     #{s ∈ S | p s} = (Finset.filter p S).card :=
   rfl
 
+/-! Data for the non-vacuity examples of this section: the 100 seeds `0, …, 99`; leg `a₀` =
+"the seed is even", leg `b₀` = "the seed is a multiple of 3", leg `c₀` = "the seed is not 2".
+So `c₀` passes on 99 of the 100 seeds and fails on seed 2 only, where `a₀` passes and `b₀`
+fails. These are local abbreviations for the displayed terms, not declarations. -/
+
+local notation "S₀" => Finset.range 100
+local notation "a₀" => fun s : ℕ => decide (s % 2 = 0)
+local notation "b₀" => fun s : ℕ => decide (s % 3 = 0)
+local notation "c₀" => fun s : ℕ => decide (s ≠ 2)
+
 /-- **T10 (seed-level reading, which seeds).** If leg `c` passes on every seed of `S`, the
 seeds of `S` passing the 2-of-3 rule are exactly the seeds of `S` on which `a` or `b` passes.
 
@@ -204,13 +218,12 @@ theorem card_two_of_three_eq (S : Finset Seed) (a b c : Seed → Bool)
     #{s ∈ S | 2 ≤ [a s, b s, c s].count true} = #{s ∈ S | (a s || b s) = true} := by
   rw [filter_two_of_three_eq S a b c hc]
 
-/-- Non-vacuity: 100 seeds, `a` = "even", `b` = "multiple of 3", `c` always passes.
-The two counts are equal, and their common value is 67. -/
+/-- Non-vacuity ("100 of 100"): with a third leg that passes on every seed the two counts are
+equal, and their common value is 67. -/
 example :
-    #{s ∈ Finset.range 100 | 2 ≤ [decide (s % 2 = 0), decide (s % 3 = 0), true].count true}
-        = #{s ∈ Finset.range 100 | (decide (s % 2 = 0) || decide (s % 3 = 0)) = true} ∧
-      #{s ∈ Finset.range 100 | (decide (s % 2 = 0) || decide (s % 3 = 0)) = true} = 67 :=
-  ⟨card_two_of_three_eq _ _ _ _ (fun _ _ => rfl), by decide⟩
+    #{s ∈ S₀ | 2 ≤ [a₀ s, b₀ s, true].count true} = #{s ∈ S₀ | (a₀ s || b₀ s) = true} ∧
+      #{s ∈ S₀ | (a₀ s || b₀ s) = true} = 67 :=
+  ⟨card_two_of_three_eq S₀ a₀ b₀ (fun _ => true) (fun _ _ => rfl), by decide⟩
 
 /-- The seed-level statement does not depend on which leg is the free one: here it is `a`. -/
 example (S : Finset Seed) (a b c : Seed → Bool) (ha : ∀ s ∈ S, a s = true) :
@@ -261,6 +274,35 @@ theorem card_two_of_three_robust (S : Finset Seed) (a b c : Seed → Bool) (m : 
     Finset.card_le_card (Finset.monotone_filter_right S fun _ _ h => h.1)
   omega
 
+/-- Non-vacuity ("99 of 100", `m = 1`): the hypothesis holds for the example legs. -/
+example :
+    #{s ∈ S₀ | 2 ≤ [a₀ s, b₀ s, c₀ s].count true} ≤ #{s ∈ S₀ | (a₀ s || b₀ s) = true} ∧
+      #{s ∈ S₀ | (a₀ s || b₀ s) = true} ≤ #{s ∈ S₀ | 2 ≤ [a₀ s, b₀ s, c₀ s].count true} + 1 :=
+  card_two_of_three_robust S₀ a₀ b₀ c₀ 1 (by decide)
+
+/-- For the example legs the bound is attained: leg `c₀` fails on exactly 1 seed, 66 seeds
+pass 2-of-3 and 67 seeds have `a₀` or `b₀` passing. -/
+example :
+    #{s ∈ S₀ | c₀ s = false} = 1 ∧ #{s ∈ S₀ | 2 ≤ [a₀ s, b₀ s, c₀ s].count true} = 66 ∧
+      #{s ∈ S₀ | (a₀ s || b₀ s) = true} = 67 := by
+  decide
+
+/-- **T10 (robustness, seed by seed).** If leg `c` fails on at most `m` seeds of `S`, the
+2-of-3 rule and the "`a` or `b`" rule give different verdicts on at most `m` seeds of `S`.
+
+Project wording: "one basin passes in 99–100 of 100 seeds, a free vote, so ≥2-of-3 collapses to
+≥1-of-{the other two}." (The case "99 of 100" is `m = 1`.) -/
+theorem card_verdicts_differ_le (S : Finset Seed) (a b c : Seed → Bool) (m : ℕ)
+    (hm : #{s ∈ S | c s = false} ≤ m) :
+    #{s ∈ S | ¬ (2 ≤ [a s, b s, c s].count true ↔ (a s || b s) = true)} ≤ m :=
+  le_trans (Finset.card_le_card (Finset.monotone_filter_right S
+    fun s _ h => ((verdicts_differ_iff (a s) (b s) (c s)).mp h).1)) hm
+
+/-- Non-vacuity ("99 of 100", `m = 1`): for the example legs the verdicts differ on at most
+one seed. -/
+example : #{s ∈ S₀ | ¬ (2 ≤ [a₀ s, b₀ s, c₀ s].count true ↔ (a₀ s || b₀ s) = true)} ≤ 1 :=
+  card_verdicts_differ_le S₀ a₀ b₀ c₀ 1 (by decide)
+
 /-- The robustness bound as a single distance (in `ℤ`, so that the subtraction is exact). -/
 theorem abs_card_sub_card_le (S : Finset Seed) (a b c : Seed → Bool) (m : ℕ)
     (hm : #{s ∈ S | c s = false} ≤ m) :
@@ -298,20 +340,12 @@ theorem card_two_of_three_robust_99_of_100 (S : Finset Seed) (a b c : Seed → B
       #{s ∈ S | (a s || b s) = true} ≤ #{s ∈ S | 2 ≤ [a s, b s, c s].count true} + 1 :=
   card_two_of_three_robust_of_card_pass S a b c 1 (by omega)
 
-/-- Non-vacuity at "99 of 100", with the bound attained: 100 seeds, `a` = "even",
-`b` = "multiple of 3", `c` fails on seed 2 only (where `a` passes and `b` fails). Both
-hypotheses are discharged, and the counts are 66 (2-of-3) and 67 (`a` or `b`). -/
+/-- Non-vacuity: the example legs are 100 seeds of which `c₀` passes on 99 (both hypotheses
+are discharged by computation). -/
 example :
-    (#{s ∈ Finset.range 100 |
-          2 ≤ [decide (s % 2 = 0), decide (s % 3 = 0), decide (s ≠ 2)].count true}
-        ≤ #{s ∈ Finset.range 100 | (decide (s % 2 = 0) || decide (s % 3 = 0)) = true} ∧
-      #{s ∈ Finset.range 100 | (decide (s % 2 = 0) || decide (s % 3 = 0)) = true}
-        ≤ #{s ∈ Finset.range 100 |
-          2 ≤ [decide (s % 2 = 0), decide (s % 3 = 0), decide (s ≠ 2)].count true} + 1) ∧
-      #{s ∈ Finset.range 100 |
-          2 ≤ [decide (s % 2 = 0), decide (s % 3 = 0), decide (s ≠ 2)].count true} = 66 ∧
-      #{s ∈ Finset.range 100 | (decide (s % 2 = 0) || decide (s % 3 = 0)) = true} = 67 :=
-  ⟨card_two_of_three_robust_99_of_100 _ _ _ _ (by decide) (by decide), by decide, by decide⟩
+    #{s ∈ S₀ | 2 ≤ [a₀ s, b₀ s, c₀ s].count true} ≤ #{s ∈ S₀ | (a₀ s || b₀ s) = true} ∧
+      #{s ∈ S₀ | (a₀ s || b₀ s) = true} ≤ #{s ∈ S₀ | 2 ≤ [a₀ s, b₀ s, c₀ s].count true} + 1 :=
+  card_two_of_three_robust_99_of_100 S₀ a₀ b₀ c₀ (by decide) (by decide)
 
 /-- The bound `m` in `card_two_of_three_robust` cannot be improved: for every `m` there are
 legs with `c` failing on exactly `m` seeds and a gap of exactly `m`. -/
