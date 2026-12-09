@@ -1,0 +1,674 @@
+/-
+# EmuGates.Marginal — T4(c), second half: a marginal-σ check is weaker than the matrix rule
+
+Setting (see `EmuGates.Basic`). `F = JᵀJ` is a Fisher matrix on the log-parameter space and `e`
+is a unit direction. Two different "σ along `e`" can be read off `F`
+("Conditional σ along a unit direction e is 1/sqrt(eᵀFe); marginal σ is sqrt(eᵀF⁻¹e)."):
+
+* the conditional σ, `1 / √(eᵀ F e)` (every orthogonal direction held fixed);
+* the marginal σ, `√(eᵀ F⁻¹ e)` (every other direction left free).
+
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." and
+"Exact nulls, checked individually: INVENTED if σ_emu(e_R) < σ_f."
+
+The matrix rule INVENTED (`EmuGates.Invented`), tested in the single direction of a unit exact
+null `e` of the box (`eᵀ F_box e = 0`), is the *conditional* test `1 / √(eᵀ F_emu e) < τ`
+(`rule_at_null_iff_condSigma_lt`). This file settles what happens when the individual check is
+run with the *marginal* σ of the emulator instead.
+
+What is proved (`F`, `Fe` real square matrices, `matForm F x = xᵀ F x` on Euclidean space):
+
+1. `one_div_matForm_le_matForm_inv` — for positive-definite `F` and unit `e`,
+   `1 / (eᵀ F e) ≤ eᵀ F⁻¹ e`; in σ form `condSigma_le_margSigma`:
+   `1 / √(eᵀ F e) ≤ √(eᵀ F⁻¹ e)`. Equality holds when `e` is an eigenvector of `F`
+   (`matForm_inv_eq_of_eigen`), so the inequality is sharp.
+2. `invented_of_margSigma_lt` — on a unit exact null `e` of the box, a marginal σ of the
+   emulator below `τ` forces a conditional σ below `τ` (`condSigma_lt_of_margSigma_lt`) and
+   therefore INVENTED, for every structural factor `c`.
+3. `converse_fails` — not conversely: for every `τ > 0` there is a 2×2 positive-definite
+   emulator Fisher matrix and a positive-semidefinite box Fisher matrix with a unit exact null
+   `e` such that the matrix rule flags INVENTED (already along `e`: conditional σ is `τ/2`)
+   while the marginal σ is `≥ τ` at every unit exact null of the box.
+   `marginal_check_arbitrarily_blind`: the same with marginal σ `≥ K τ` for any `K`.
+
+Headline (`marginal_check_imp_matrix_rule_not_conversely`): the marginal-σ check implies the
+matrix rule on an exact null, and not conversely.
+
+What is not proved here: nothing about any real emulator or data. These are statements about
+the rule only.
+-/
+import EmuGates.Basic
+
+namespace EmuGates.Marginal
+
+open Matrix
+
+noncomputable section
+
+/-! ## 0. Preliminaries -/
+
+section Prelim
+
+variable {n : Type*} [Fintype n]
+
+/-- The squared Euclidean norm is the dot product of the coordinate vector with itself. -/
+theorem norm_sq_eq_dotProduct (x : EuclideanSpace ℝ n) : ‖x‖ ^ 2 = x.ofLp ⬝ᵥ x.ofLp := by
+  rw [EuclideanSpace.real_norm_sq_eq]
+  simp [dotProduct, sq]
+
+/-- A unit vector of Euclidean space has `eᵀ e = 1`. -/
+theorem dotProduct_self_of_norm_eq_one {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) :
+    e.ofLp ⬝ᵥ e.ofLp = 1 := by
+  rw [← norm_sq_eq_dotProduct, he, one_pow]
+
+/-- A unit vector is nonzero. -/
+theorem ne_zero_of_norm_eq_one {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) : e ≠ 0 := by
+  intro h
+  rw [h, norm_zero] at he
+  exact zero_ne_one he
+
+/-- `eᵀ F e > 0` for a positive-definite `F` and `e ≠ 0`. In particular the conditional σ
+`1 / √(eᵀ F e)` of a positive-definite `F` never divides by zero. -/
+theorem matForm_pos {F : Matrix n n ℝ} (hF : F.PosDef) {e : EuclideanSpace ℝ n} (he : e ≠ 0) :
+    0 < matForm F e := by
+  have h : e.ofLp ≠ 0 := fun h0 => he ((WithLp.ofLp_eq_zero 2).mp h0)
+  simpa using hF.dotProduct_mulVec_pos h
+
+variable [DecidableEq n]
+
+/-- For a positive-definite `F` the Lean expression `F⁻¹` is the true inverse (it is the junk
+value `0` only for singular matrices, which are excluded by `F.PosDef`). -/
+theorem mul_inv_of_posDef {F : Matrix n n ℝ} (hF : F.PosDef) : F * F⁻¹ = 1 :=
+  Matrix.mul_nonsing_inv _ ((Matrix.isUnit_iff_isUnit_det _).mp hF.isUnit)
+
+/-- `F⁻¹ * F = 1` for a positive-definite `F`. -/
+theorem inv_mul_of_posDef {F : Matrix n n ℝ} (hF : F.PosDef) : F⁻¹ * F = 1 :=
+  Matrix.nonsing_inv_mul _ ((Matrix.isUnit_iff_isUnit_det _).mp hF.isUnit)
+
+/-- `eᵀ F⁻¹ e > 0` for a positive-definite `F` and `e ≠ 0`: the marginal variance is positive,
+so the marginal σ `√(eᵀ F⁻¹ e)` is the square root of a positive number. -/
+theorem matForm_inv_pos {F : Matrix n n ℝ} (hF : F.PosDef) {e : EuclideanSpace ℝ n}
+    (he : e ≠ 0) : 0 < matForm F⁻¹ e :=
+  matForm_pos hF.inv he
+
+end Prelim
+
+/-! ## 1. A 2×2 family
+
+It is used for the non-vacuity examples below and for the counterexample of section 4. -/
+
+section Family
+
+/-- The emulator Fisher matrix of the worked family, `(4/τ²) · [[1, ρ], [ρ, 1]]`: each
+coordinate alone carries the information `4/τ²` (conditional σ `= τ/2`), and `ρ` is the
+correlation between the two coordinates. -/
+def exEmu (τ ρ : ℝ) : Matrix (Fin 2) (Fin 2) ℝ :=
+  (4 / τ ^ 2) • !![1, ρ; ρ, 1]
+
+/-- The box Fisher matrix of the worked family, `diag(0, b)`: coordinate 0 is an exact null of
+the box, coordinate 1 is constrained when `b > 0`. -/
+def exBox (b : ℝ) : Matrix (Fin 2) (Fin 2) ℝ :=
+  !![0, 0; 0, b]
+
+/-- The first basis vector `(1, 0)` of `ℝ²` (Euclidean norm). -/
+def e₀ : EuclideanSpace ℝ (Fin 2) := !₂[1, 0]
+
+theorem norm_e₀ : ‖e₀‖ = 1 := by
+  simp [e₀, EuclideanSpace.norm_eq, Fin.sum_univ_two]
+
+theorem norm_sq_fin_two (x : EuclideanSpace ℝ (Fin 2)) : ‖x‖ ^ 2 = x 0 ^ 2 + x 1 ^ 2 := by
+  rw [EuclideanSpace.real_norm_sq_eq, Fin.sum_univ_two]
+
+/-- The quadratic form of `exBox b` is `x ↦ b · x₁²`. -/
+theorem matForm_exBox (b : ℝ) (x : EuclideanSpace ℝ (Fin 2)) :
+    matForm (exBox b) x = b * x 1 ^ 2 := by
+  simp [matForm, exBox, dotProduct, mulVec, Fin.sum_univ_two]
+  ring
+
+/-- `e₀` is an exact null of the box `exBox b`. -/
+theorem matForm_exBox_e₀ (b : ℝ) : matForm (exBox b) e₀ = 0 := by
+  rw [matForm_exBox]
+  simp [e₀]
+
+/-- For `b ≠ 0` the exact nulls of `exBox b` are exactly the vectors with `x₁ = 0`. -/
+theorem matForm_exBox_eq_zero_iff {b : ℝ} (hb : b ≠ 0) (x : EuclideanSpace ℝ (Fin 2)) :
+    matForm (exBox b) x = 0 ↔ x 1 = 0 := by
+  rw [matForm_exBox]
+  constructor
+  · intro h
+    rcases mul_eq_zero.mp h with h | h
+    · exact absurd h hb
+    · exact (pow_eq_zero_iff two_ne_zero).mp h
+  · intro h
+    rw [h]
+    ring
+
+/-- `exBox b` is a legitimate Fisher matrix (symmetric positive semidefinite) for `b ≥ 0`. -/
+theorem exBox_posSemidef {b : ℝ} (hb : 0 ≤ b) : (exBox b).PosSemidef := by
+  refine Matrix.PosSemidef.of_dotProduct_mulVec_nonneg ?_ ?_
+  · ext i j
+    fin_cases i <;> fin_cases j <;> simp [exBox]
+  · intro x
+    have h : star x ⬝ᵥ exBox b *ᵥ x = b * x 1 ^ 2 := by
+      simp [exBox, dotProduct, mulVec, Fin.sum_univ_two]
+      ring
+    rw [h]
+    positivity
+
+theorem exEmu_isHermitian (τ ρ : ℝ) : (exEmu τ ρ).IsHermitian := by
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp [exEmu]
+
+theorem exEmu_form (τ ρ : ℝ) (x : Fin 2 → ℝ) :
+    x ⬝ᵥ exEmu τ ρ *ᵥ x = 4 / τ ^ 2 * (x 0 ^ 2 + 2 * ρ * x 0 * x 1 + x 1 ^ 2) := by
+  simp [exEmu, dotProduct, mulVec, Fin.sum_univ_two]
+  ring
+
+/-- The quadratic form of `exEmu τ ρ` is `x ↦ (4/τ²)(x₀² + 2ρ x₀x₁ + x₁²)`. -/
+theorem matForm_exEmu (τ ρ : ℝ) (x : EuclideanSpace ℝ (Fin 2)) :
+    matForm (exEmu τ ρ) x = 4 / τ ^ 2 * (x 0 ^ 2 + 2 * ρ * x 0 * x 1 + x 1 ^ 2) :=
+  exEmu_form τ ρ x.ofLp
+
+/-- `exEmu τ ρ` is a legitimate nonsingular Fisher matrix (symmetric positive definite) for
+`τ ≠ 0` and `|ρ| < 1`. -/
+theorem exEmu_posDef {τ ρ : ℝ} (hτ : τ ≠ 0) (hρ : ρ ^ 2 < 1) : (exEmu τ ρ).PosDef := by
+  refine Matrix.PosDef.of_dotProduct_mulVec_pos (exEmu_isHermitian τ ρ) ?_
+  intro x hx
+  have hx' : x 0 ≠ 0 ∨ x 1 ≠ 0 := by
+    by_contra h
+    rw [not_or, not_not, not_not] at h
+    apply hx
+    ext i
+    fin_cases i
+    · simpa using h.1
+    · simpa using h.2
+  rw [star_trivial, exEmu_form]
+  have h1 : 0 < 4 / τ ^ 2 := by positivity
+  have h2 : 0 < x 0 ^ 2 + 2 * ρ * x 0 * x 1 + x 1 ^ 2 := by
+    have h3 : x 0 ^ 2 + 2 * ρ * x 0 * x 1 + x 1 ^ 2
+        = (x 0 + ρ * x 1) ^ 2 + (1 - ρ ^ 2) * x 1 ^ 2 := by ring
+    rw [h3]
+    rcases eq_or_ne (x 1) 0 with h | h
+    · have h0 : x 0 ≠ 0 := by tauto
+      have : 0 < x 0 ^ 2 := by positivity
+      simpa [h] using this
+    · have h4 : 0 < x 1 ^ 2 := by positivity
+      have h5 : 0 < (1 - ρ ^ 2) * x 1 ^ 2 := mul_pos (by linarith) h4
+      nlinarith [sq_nonneg (x 0 + ρ * x 1)]
+  exact mul_pos h1 h2
+
+/-- The inverse of `exEmu τ ρ`, in closed form: `(τ² / (4(1 − ρ²))) · [[1, −ρ], [−ρ, 1]]`. -/
+theorem exEmu_inv {τ ρ : ℝ} (hτ : τ ≠ 0) (hρ : ρ ^ 2 < 1) :
+    (exEmu τ ρ)⁻¹ = (τ ^ 2 / (4 * (1 - ρ ^ 2))) • !![1, -ρ; -ρ, 1] := by
+  apply Matrix.inv_eq_right_inv
+  have h1 : (1 : ℝ) - ρ ^ 2 ≠ 0 := by linarith
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [exEmu, Matrix.mul_apply, Fin.sum_univ_two] <;> field_simp <;> ring
+
+/-- The quadratic form of `(exEmu τ ρ)⁻¹`. -/
+theorem matForm_exEmu_inv {τ ρ : ℝ} (hτ : τ ≠ 0) (hρ : ρ ^ 2 < 1)
+    (x : EuclideanSpace ℝ (Fin 2)) :
+    matForm (exEmu τ ρ)⁻¹ x
+      = τ ^ 2 / (4 * (1 - ρ ^ 2)) * (x 0 ^ 2 - 2 * ρ * x 0 * x 1 + x 1 ^ 2) := by
+  rw [exEmu_inv hτ hρ]
+  simp [matForm, dotProduct, mulVec, Fin.sum_univ_two]
+  ring
+
+/-- `e₀ᵀ F e₀ = 4/τ²` for `F = exEmu τ ρ`: the conditional variance along `e₀` is `τ²/4`. -/
+theorem matForm_exEmu_e₀ (τ ρ : ℝ) : matForm (exEmu τ ρ) e₀ = 4 / τ ^ 2 := by
+  rw [matForm_exEmu]
+  simp [e₀]
+
+/-- `e₀ᵀ F⁻¹ e₀ = τ² / (4(1 − ρ²))` for `F = exEmu τ ρ`: the marginal variance along `e₀`. -/
+theorem matForm_exEmu_inv_e₀ {τ ρ : ℝ} (hτ : τ ≠ 0) (hρ : ρ ^ 2 < 1) :
+    matForm (exEmu τ ρ)⁻¹ e₀ = τ ^ 2 / (4 * (1 - ρ ^ 2)) := by
+  rw [matForm_exEmu_inv hτ hρ]
+  simp [e₀]
+
+/-- The marginal variance of `exEmu τ ρ` is the same number `τ² / (4(1 − ρ²))` at every unit
+exact null of the box `exBox b`, `b ≠ 0` (those are `±e₀`). -/
+theorem matForm_exEmu_inv_of_null {τ ρ b : ℝ} (hτ : τ ≠ 0) (hρ : ρ ^ 2 < 1) (hb : b ≠ 0)
+    {x : EuclideanSpace ℝ (Fin 2)} (hx : ‖x‖ = 1) (hnull : matForm (exBox b) x = 0) :
+    matForm (exEmu τ ρ)⁻¹ x = τ ^ 2 / (4 * (1 - ρ ^ 2)) := by
+  have h1 : x 1 = 0 := (matForm_exBox_eq_zero_iff hb x).mp hnull
+  have h0 : x 0 ^ 2 = 1 := by
+    have h := norm_sq_fin_two x
+    rw [hx, h1] at h
+    linarith
+  rw [matForm_exEmu_inv hτ hρ, h1,
+    show x 0 ^ 2 - 2 * ρ * x 0 * 0 + 0 ^ 2 = x 0 ^ 2 by ring, h0, mul_one]
+
+/-- The conditional σ of `exEmu τ ρ` along `e₀` is `τ/2`, whatever the correlation `ρ`. -/
+theorem condSigma_exEmu {τ : ℝ} (hτ : 0 < τ) (ρ : ℝ) :
+    1 / Real.sqrt (matForm (exEmu τ ρ) e₀) = τ / 2 := by
+  have h : (4 : ℝ) / τ ^ 2 = (2 / τ) ^ 2 := by ring
+  rw [matForm_exEmu_e₀, h, Real.sqrt_sq (by positivity)]
+  field_simp
+
+/-- The marginal σ of `exEmu τ ρ` along `e₀` is below `τ` exactly when `ρ² < 3/4`. -/
+theorem margSigma_exEmu_lt_iff {τ ρ : ℝ} (hτ : 0 < τ) (hρ : ρ ^ 2 < 1) :
+    Real.sqrt (matForm (exEmu τ ρ)⁻¹ e₀) < τ ↔ ρ ^ 2 < 3 / 4 := by
+  have h4 : 0 < 4 * (1 - ρ ^ 2) := by linarith
+  have hτ2 : 0 < τ ^ 2 := by positivity
+  rw [matForm_exEmu_inv_e₀ hτ.ne' hρ, Real.sqrt_lt' hτ, div_lt_iff₀ h4]
+  constructor
+  · intro h
+    nlinarith
+  · intro h
+    nlinarith
+
+end Family
+
+/-! ## 2. Marginal variance ≥ conditional variance -/
+
+section Inequality
+
+variable {n : Type*} [Fintype n] [DecidableEq n]
+
+/-- Cauchy–Schwarz for a positive-definite `F`, written with `F⁻¹`:
+`(xᵀ y)² ≤ (xᵀ F x) (yᵀ F⁻¹ y)`.
+Read with `y = e`: the marginal variance `eᵀ F⁻¹ e` dominates `(eᵀ x)² / (xᵀ F x)` for every
+direction `x`; the conditional variance is the single choice `x = e`. -/
+theorem sq_dotProduct_le {F : Matrix n n ℝ} (hF : F.PosDef) (x y : n → ℝ) :
+    (x ⬝ᵥ y) ^ 2 ≤ (x ⬝ᵥ F *ᵥ x) * (y ⬝ᵥ F⁻¹ *ᵥ y) := by
+  set g : n → ℝ := F⁻¹ *ᵥ y with hg
+  have hFg : F *ᵥ g = y := by
+    rw [hg, Matrix.mulVec_mulVec, mul_inv_of_posDef hF, Matrix.one_mulVec]
+  have h := hF.star_dotProduct_mulVec_mul_le x g
+  simp only [star_trivial, hFg] at h
+  rw [dotProduct_comm g y] at h
+  nlinarith [h]
+
+/-- `(eᵀ e)² ≤ (eᵀ F e) (eᵀ F⁻¹ e)` for a positive-definite `F` and any vector `e`. -/
+theorem sq_dotProduct_self_le {F : Matrix n n ℝ} (hF : F.PosDef) (e : n → ℝ) :
+    (e ⬝ᵥ e) ^ 2 ≤ (e ⬝ᵥ F *ᵥ e) * (e ⬝ᵥ F⁻¹ *ᵥ e) :=
+  sq_dotProduct_le hF e e
+
+/-- The inequality of T4(c) for a raw coordinate vector `e : n → ℝ` with `eᵀ e = 1`:
+`1 / (eᵀ F e) ≤ eᵀ F⁻¹ e`. -/
+theorem one_div_dotProduct_le {F : Matrix n n ℝ} (hF : F.PosDef) {e : n → ℝ}
+    (he : e ⬝ᵥ e = 1) : 1 / (e ⬝ᵥ F *ᵥ e) ≤ e ⬝ᵥ F⁻¹ *ᵥ e := by
+  have he0 : e ≠ 0 := by
+    intro h
+    rw [h, dotProduct_zero] at he
+    exact zero_ne_one he
+  have ha : 0 < e ⬝ᵥ F *ᵥ e := by simpa using hF.dotProduct_mulVec_pos he0
+  have h := sq_dotProduct_self_le hF e
+  rw [he, one_pow] at h
+  rw [div_le_iff₀ ha]
+  linarith
+
+/-- The same inequality without normalising `e`: `‖e‖⁴ ≤ (eᵀ F e) (eᵀ F⁻¹ e)`. -/
+theorem norm_pow_four_le {F : Matrix n n ℝ} (hF : F.PosDef) (e : EuclideanSpace ℝ n) :
+    ‖e‖ ^ 4 ≤ matForm F e * matForm F⁻¹ e := by
+  have h := sq_dotProduct_self_le hF e.ofLp
+  rw [← norm_sq_eq_dotProduct] at h
+  calc ‖e‖ ^ 4 = (‖e‖ ^ 2) ^ 2 := by ring
+    _ ≤ matForm F e * matForm F⁻¹ e := h
+
+/-- **T4(c), second half — the inequality.** For a positive-definite matrix `F` and a unit
+vector `e` (Euclidean norm), `1 / (eᵀ F e) ≤ eᵀ F⁻¹ e`: the conditional variance along `e` never
+exceeds the marginal variance.
+
+Target: "for a positive-definite matrix F and unit e, eᵀF⁻¹e ≥ 1/(eᵀFe)". Setting sentence:
+"Conditional σ along a unit direction e is 1/sqrt(eᵀFe); marginal σ is sqrt(eᵀF⁻¹e)."
+
+No junk value is involved: `F.PosDef` makes `F⁻¹` the true inverse (`mul_inv_of_posDef`) and
+`eᵀ F e > 0` (`matForm_pos`), so the division is a real division. -/
+theorem one_div_matForm_le_matForm_inv {F : Matrix n n ℝ} (hF : F.PosDef)
+    {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) : 1 / matForm F e ≤ matForm F⁻¹ e :=
+  one_div_dotProduct_le hF (dotProduct_self_of_norm_eq_one he)
+
+/-- Non-vacuity of `one_div_matForm_le_matForm_inv`, at `F = [[1, 1/2], [1/2, 1]]`
+(`= exEmu 2 (1/2)`) and `e = e₀`, every hypothesis discharged. -/
+example : 1 / matForm (exEmu 2 (1 / 2)) e₀ ≤ matForm (exEmu 2 (1 / 2))⁻¹ e₀ :=
+  one_div_matForm_le_matForm_inv (exEmu_posDef (by norm_num) (by norm_num)) norm_e₀
+
+/-- In that example the two sides are `1` and `4/3`: the inequality can be strict. -/
+example : 1 / matForm (exEmu 2 (1 / 2)) e₀ = 1 ∧ matForm (exEmu 2 (1 / 2))⁻¹ e₀ = 4 / 3 := by
+  rw [matForm_exEmu_e₀, matForm_exEmu_inv_e₀ (by norm_num) (by norm_num)]
+  norm_num
+
+/-- **T4(c), second half — σ reading.** For a positive-definite `F` and a unit `e`, the
+conditional σ is at most the marginal σ: `1 / √(eᵀ F e) ≤ √(eᵀ F⁻¹ e)`.
+
+Setting sentence: "Conditional σ along a unit direction e is 1/sqrt(eᵀFe); marginal σ is
+sqrt(eᵀF⁻¹e)." Both square roots are of positive numbers (`matForm_pos`, `matForm_inv_pos`). -/
+theorem condSigma_le_margSigma {F : Matrix n n ℝ} (hF : F.PosDef)
+    {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) :
+    1 / Real.sqrt (matForm F e) ≤ Real.sqrt (matForm F⁻¹ e) := by
+  have ha : 0 < matForm F e := matForm_pos hF (ne_zero_of_norm_eq_one he)
+  calc 1 / Real.sqrt (matForm F e) = Real.sqrt (1 / matForm F e) := by
+        rw [Real.sqrt_div' 1 ha.le, Real.sqrt_one]
+    _ ≤ Real.sqrt (matForm F⁻¹ e) := Real.sqrt_le_sqrt (one_div_matForm_le_matForm_inv hF he)
+
+/-- Non-vacuity of `condSigma_le_margSigma` at the pre-registered `τ = τPre`, correlation
+`9/10`, direction `e₀`. -/
+example : 1 / Real.sqrt (matForm (exEmu τPre (9 / 10)) e₀)
+    ≤ Real.sqrt (matForm (exEmu τPre (9 / 10))⁻¹ e₀) :=
+  condSigma_le_margSigma (exEmu_posDef τPre_pos.ne' (by norm_num)) norm_e₀
+
+/-- **T4(c), second half — a marginal σ below `τ` forces a conditional σ below `τ`.**
+For a positive-definite `F` and a unit `e`: `√(eᵀ F⁻¹ e) < τ → 1 / √(eᵀ F e) < τ`.
+
+Target: "so a marginal σ below τ forces a conditional σ below τ". -/
+theorem condSigma_lt_of_margSigma_lt {F : Matrix n n ℝ} (hF : F.PosDef)
+    {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) {τ : ℝ} (h : Real.sqrt (matForm F⁻¹ e) < τ) :
+    1 / Real.sqrt (matForm F e) < τ :=
+  lt_of_le_of_lt (condSigma_le_margSigma hF he) h
+
+/-- Sharpness of the inequality: if the unit vector `e` is an eigenvector of the
+positive-definite `F` (for instance `F` diagonal and `e` a coordinate direction), then the
+marginal variance equals the conditional variance, `eᵀ F⁻¹ e = 1 / (eᵀ F e)`. So a gap between
+the two σ's needs a correlation between `e` and the other directions. -/
+theorem matForm_inv_eq_of_eigen {F : Matrix n n ℝ} (hF : F.PosDef) {e : EuclideanSpace ℝ n}
+    (he : ‖e‖ = 1) {lam : ℝ} (heig : F *ᵥ e.ofLp = lam • e.ofLp) :
+    matForm F⁻¹ e = 1 / matForm F e := by
+  have hee := dotProduct_self_of_norm_eq_one he
+  have ha : matForm F e = lam := by
+    rw [matForm_apply, heig, dotProduct_smul, hee, smul_eq_mul, mul_one]
+  have hpos : 0 < lam := ha ▸ matForm_pos hF (ne_zero_of_norm_eq_one he)
+  have h1 : lam • F⁻¹ *ᵥ e.ofLp = e.ofLp := by
+    rw [← Matrix.mulVec_smul, ← heig, Matrix.mulVec_mulVec, inv_mul_of_posDef hF,
+      Matrix.one_mulVec]
+  have hinv : F⁻¹ *ᵥ e.ofLp = lam⁻¹ • e.ofLp := by
+    calc F⁻¹ *ᵥ e.ofLp = lam⁻¹ • lam • F⁻¹ *ᵥ e.ofLp := by
+          rw [smul_smul, inv_mul_cancel₀ hpos.ne', one_smul]
+      _ = lam⁻¹ • e.ofLp := by rw [h1]
+  rw [matForm_apply, hinv, dotProduct_smul, hee, ha, smul_eq_mul, mul_one, one_div]
+
+end Inequality
+
+/-! ## 3. On an exact null: the marginal-σ check implies INVENTED -/
+
+section ExactNull
+
+section Forms
+
+variable {V : Type*} [NormedAddCommGroup V]
+
+/-- On a unit exact null `e` of the box (`qb e = 0`), the INVENTED inequality tested in the
+single direction `x = e` is exactly "conditional σ of the emulator along `e` is below `τ`".
+
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f."
+The hypothesis `0 < qe e` keeps `1 / √(qe e)` away from the junk value `1 / 0 = 0`. -/
+theorem rule_at_null_iff_condSigma_lt {c τ : ℝ} (hτ : 0 < τ) {qe qb : V → ℝ} {e : V}
+    (he : ‖e‖ = 1) (hnull : qb e = 0) (hpos : 0 < qe e) :
+    qe e > qb e / c + ‖e‖ ^ 2 / τ ^ 2 ↔ 1 / Real.sqrt (qe e) < τ := by
+  have hs : 0 < Real.sqrt (qe e) := Real.sqrt_pos.mpr hpos
+  rw [hnull, he, zero_div, zero_add, one_pow, gt_iff_lt, div_lt_comm₀ hs hτ,
+    Real.lt_sqrt (by positivity), _root_.one_div_pow]
+
+/-- On a unit exact null `e` of the box, emulator information above `1/τ²` along `e` is
+INVENTED (the witness direction is `e` itself). -/
+theorem invented_of_lt_form {c τ : ℝ} {qe qb : V → ℝ} {e : V} (he : ‖e‖ = 1)
+    (hnull : qb e = 0) (h : 1 / τ ^ 2 < qe e) : Invented c τ qe qb := by
+  refine ⟨e, ?_⟩
+  rw [hnull, he, zero_div, zero_add, one_pow]
+  exact h
+
+/-- On a unit exact null `e` of the box, a conditional σ of the emulator below `τ` is INVENTED.
+(`0 < qe e` keeps `1 / √(qe e)` away from the junk value `1 / 0 = 0`.) -/
+theorem invented_of_condSigma_lt {c τ : ℝ} {qe qb : V → ℝ} {e : V} (he : ‖e‖ = 1)
+    (hnull : qb e = 0) (hpos : 0 < qe e) (h : 1 / Real.sqrt (qe e) < τ) :
+    Invented c τ qe qb := by
+  have hs : 0 < Real.sqrt (qe e) := Real.sqrt_pos.mpr hpos
+  have hτ : 0 < τ := lt_trans (one_div_pos.mpr hs) h
+  exact ⟨e, (rule_at_null_iff_condSigma_lt hτ he hnull hpos).mpr h⟩
+
+end Forms
+
+variable {n : Type*} [Fintype n] [DecidableEq n]
+
+/-- Variance form of `invented_of_margSigma_lt`: on a unit exact null `e` of the box, a marginal
+variance `eᵀ F_emu⁻¹ e` below `τ²` is INVENTED. -/
+theorem invented_of_margVar_lt {Fe : Matrix n n ℝ} (hFe : Fe.PosDef)
+    {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) {qb : EuclideanSpace ℝ n → ℝ} (hnull : qb e = 0)
+    {c τ : ℝ} (h : matForm Fe⁻¹ e < τ ^ 2) : Invented c τ (matForm Fe) qb := by
+  have ha : 0 < matForm Fe e := matForm_pos hFe (ne_zero_of_norm_eq_one he)
+  have h1 : 1 / matForm Fe e < τ ^ 2 :=
+    lt_of_le_of_lt (one_div_matForm_le_matForm_inv hFe he) h
+  have hτ2 : 0 < τ ^ 2 := lt_trans (one_div_pos.mpr ha) h1
+  have h2 : 1 < τ ^ 2 * matForm Fe e := (div_lt_iff₀ ha).mp h1
+  refine invented_of_lt_form he hnull ?_
+  rw [div_lt_iff₀ hτ2]
+  linarith
+
+/-- **T4(c), second half — the marginal-σ check implies the matrix rule on an exact null.**
+Let `Fe` be a positive-definite emulator Fisher matrix, `e` a unit vector that is an exact null
+of the box (`qb e = 0`, i.e. `eᵀ F_box e = 0`, "σ_box infinite"). If the marginal σ of the
+emulator along `e`, `√(eᵀ Fe⁻¹ e)`, is below `τ`, then the matrix rule flags INVENTED:
+`F_emu ⋠ F_box / c + I / τ²`.
+
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." and "Exact nulls,
+checked individually: INVENTED if σ_emu(e_R) < σ_f." Target: "a marginal σ below τ forces a
+conditional σ below τ and therefore Invented [on an exact null of the box]".
+
+Hypotheses: `c` is arbitrary, because on an exact null the box term `qb e / c` is `0 / c = 0`
+whatever the structural factor is (the pre-registered reading on a null does not mention 0.64).
+`0 < τ` is not assumed because it follows from `√(…) < τ`. `qb` is any box form with
+`qb e = 0`, for instance `matForm F_box` or `fisherForm J_box`. -/
+theorem invented_of_margSigma_lt {Fe : Matrix n n ℝ} (hFe : Fe.PosDef)
+    {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) {qb : EuclideanSpace ℝ n → ℝ} (hnull : qb e = 0)
+    {c τ : ℝ} (h : Real.sqrt (matForm Fe⁻¹ e) < τ) : Invented c τ (matForm Fe) qb :=
+  invented_of_margVar_lt hFe he hnull (Real.lt_sq_of_sqrt_lt h)
+
+/-- The pre-registered instance `c = 0.64`, `τ = σ_f = ln 1.5` of `invented_of_margSigma_lt`. -/
+theorem invented_of_margSigma_lt_pre {Fe : Matrix n n ℝ} (hFe : Fe.PosDef)
+    {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) {qb : EuclideanSpace ℝ n → ℝ} (hnull : qb e = 0)
+    (h : Real.sqrt (matForm Fe⁻¹ e) < τPre) : Invented cPre τPre (matForm Fe) qb :=
+  invented_of_margSigma_lt hFe he hnull h
+
+/-- The mirror image: if `e` is a unit exact null of the *emulator* (`qe e = 0`) and the
+marginal σ of a positive-definite *box* Fisher matrix along `e` is below `τ`, then LOST. -/
+theorem lost_of_margSigma_lt {Fb : Matrix n n ℝ} (hFb : Fb.PosDef)
+    {e : EuclideanSpace ℝ n} (he : ‖e‖ = 1) {qe : EuclideanSpace ℝ n → ℝ} (hnull : qe e = 0)
+    {c τ : ℝ} (h : Real.sqrt (matForm Fb⁻¹ e) < τ) : Lost c τ qe (matForm Fb) :=
+  invented_of_margSigma_lt hFb he hnull h
+
+/-- Non-vacuity of `invented_of_margSigma_lt` at the pre-registered constants: emulator Fisher
+matrix `(4/τ²) · [[1, 1/2], [1/2, 1]]`, box Fisher matrix `diag(0, 1)`, exact null `e₀`. The
+marginal σ along `e₀` is `τ/√3 < τ`. Every hypothesis is discharged. -/
+example : Invented cPre τPre (matForm (exEmu τPre (1 / 2))) (matForm (exBox 1)) :=
+  invented_of_margSigma_lt_pre (exEmu_posDef τPre_pos.ne' (by norm_num)) norm_e₀
+    (matForm_exBox_e₀ 1) ((margSigma_exEmu_lt_iff τPre_pos (by norm_num)).mpr (by norm_num))
+
+/-- The same with the box given by a Jacobian: `J = ` the projection on coordinate 1, so that
+`J e₀ = 0` and `fisherForm J e₀ = 0`. -/
+example : Invented cPre τPre (matForm (exEmu τPre (1 / 2)))
+    (fisherForm (EuclideanSpace.proj (1 : Fin 2) : EuclideanSpace ℝ (Fin 2) →L[ℝ] ℝ)) :=
+  invented_of_margSigma_lt_pre (exEmu_posDef τPre_pos.ne' (by norm_num)) norm_e₀
+    (by simp [fisherForm, e₀]) ((margSigma_exEmu_lt_iff τPre_pos (by norm_num)).mpr (by norm_num))
+
+end ExactNull
+
+/-! ## 4. The converse fails -/
+
+section Converse
+
+/-- Every member of the family is flagged by the matrix rule on any box for which `e₀` is an
+exact null: the witness is `e₀`, where the emulator information is `4/τ² > 1/τ²`. -/
+theorem invented_exEmu {τ : ℝ} (hτ : 0 < τ) (ρ c : ℝ) {qb : EuclideanSpace ℝ (Fin 2) → ℝ}
+    (hnull : qb e₀ = 0) : Invented c τ (matForm (exEmu τ ρ)) qb := by
+  refine invented_of_lt_form norm_e₀ hnull ?_
+  rw [matForm_exEmu_e₀]
+  have h : 0 < τ ^ 2 := by positivity
+  rw [div_lt_div_iff_of_pos_right h]
+  norm_num
+
+/-- With correlation `9/10` the marginal variance along `e₀` is `(25/19) τ² ≥ τ²`. -/
+theorem matForm_exEmu_inv_e₀_nine_tenths {τ : ℝ} (hτ : τ ≠ 0) :
+    matForm (exEmu τ (9 / 10))⁻¹ e₀ = 25 / 19 * τ ^ 2 := by
+  rw [matForm_exEmu_inv_e₀ hτ (by norm_num)]
+  ring
+
+/-- The explicit counterexample, for every `τ > 0` and every `c`:
+emulator Fisher matrix `Fe = (4/τ²) · [[1, 9/10], [9/10, 1]]` (positive definite), box Fisher
+matrix `diag(0, 1)` (positive semidefinite), exact null `e₀ = (1, 0)`. The conditional σ of the
+emulator along `e₀` is `τ/2 < τ`, so the matrix rule flags INVENTED, but the marginal variance
+along `e₀` is `(25/19) τ²`, so the marginal σ is `≥ τ` and a marginal-σ check does not flag. -/
+theorem counterexample_explicit {τ : ℝ} (hτ : 0 < τ) (c : ℝ) :
+    (exEmu τ (9 / 10)).PosDef ∧ (exBox 1).PosSemidef ∧ ‖e₀‖ = 1 ∧ matForm (exBox 1) e₀ = 0 ∧
+      1 / Real.sqrt (matForm (exEmu τ (9 / 10)) e₀) = τ / 2 ∧
+      Invented c τ (matForm (exEmu τ (9 / 10))) (matForm (exBox 1)) ∧
+      matForm (exEmu τ (9 / 10))⁻¹ e₀ = 25 / 19 * τ ^ 2 ∧
+      τ ≤ Real.sqrt (matForm (exEmu τ (9 / 10))⁻¹ e₀) := by
+  refine ⟨exEmu_posDef hτ.ne' (by norm_num), exBox_posSemidef zero_le_one, norm_e₀,
+    matForm_exBox_e₀ 1, condSigma_exEmu hτ _, invented_exEmu hτ _ c (matForm_exBox_e₀ 1),
+    matForm_exEmu_inv_e₀_nine_tenths hτ.ne', ?_⟩
+  rw [Real.le_sqrt' hτ, matForm_exEmu_inv_e₀_nine_tenths hτ.ne']
+  nlinarith [sq_nonneg τ]
+
+/-- **T4(c), second half — not conversely.** For every `τ > 0` and every `c` there are a
+positive-definite emulator Fisher matrix `Fe`, a positive-semidefinite box Fisher matrix `Fb`
+and a unit exact null `e` of the box such that
+
+* the conditional σ of the emulator along `e` is below `τ`, so the matrix rule flags INVENTED;
+* at *every* unit exact null `e'` of the box the marginal σ of the emulator is `≥ τ`, so a
+  marginal-σ check on the exact nulls flags nothing.
+
+Hence a marginal-σ check alone is strictly weaker than the matrix rule. Pre-registration:
+"Exact nulls, checked individually: INVENTED if σ_emu(e_R) < σ_f." (true with the conditional σ,
+incomplete with the marginal σ). Target: "and the converse fails, i.e. a marginal-σ check alone
+is weaker than the matrix rule".
+
+Witness: `Fe = (4/τ²) · [[1, 9/10], [9/10, 1]]`, `Fb = diag(0, 1)`, `e = (1, 0)`
+(`counterexample_explicit`). `0 < τ` is needed (for `τ ≤ 0` no conditional σ is below `τ`). -/
+theorem converse_fails {τ : ℝ} (hτ : 0 < τ) (c : ℝ) :
+    ∃ (Fe Fb : Matrix (Fin 2) (Fin 2) ℝ) (e : EuclideanSpace ℝ (Fin 2)),
+      Fe.PosDef ∧ Fb.PosSemidef ∧ ‖e‖ = 1 ∧ matForm Fb e = 0 ∧
+      1 / Real.sqrt (matForm Fe e) < τ ∧
+      Invented c τ (matForm Fe) (matForm Fb) ∧
+      ∀ e' : EuclideanSpace ℝ (Fin 2), ‖e'‖ = 1 → matForm Fb e' = 0 →
+        τ ≤ Real.sqrt (matForm Fe⁻¹ e') := by
+  refine ⟨exEmu τ (9 / 10), exBox 1, e₀, exEmu_posDef hτ.ne' (by norm_num),
+    exBox_posSemidef zero_le_one, norm_e₀, matForm_exBox_e₀ 1, ?_,
+    invented_exEmu hτ _ c (matForm_exBox_e₀ 1), ?_⟩
+  · rw [condSigma_exEmu hτ]
+    linarith
+  · intro e' he' hnull
+    have h4 : (0 : ℝ) < 4 * (1 - (9 / 10) ^ 2) := by norm_num
+    rw [matForm_exEmu_inv_of_null hτ.ne' (by norm_num) one_ne_zero he' hnull,
+      Real.le_sqrt' hτ, le_div_iff₀ h4]
+    nlinarith [sq_nonneg τ]
+
+/-- The pre-registered instance `c = 0.64`, `τ = σ_f = ln 1.5` of `converse_fails`. -/
+theorem converse_fails_pre :
+    ∃ (Fe Fb : Matrix (Fin 2) (Fin 2) ℝ) (e : EuclideanSpace ℝ (Fin 2)),
+      Fe.PosDef ∧ Fb.PosSemidef ∧ ‖e‖ = 1 ∧ matForm Fb e = 0 ∧
+      1 / Real.sqrt (matForm Fe e) < τPre ∧
+      Invented cPre τPre (matForm Fe) (matForm Fb) ∧
+      ∀ e' : EuclideanSpace ℝ (Fin 2), ‖e'‖ = 1 → matForm Fb e' = 0 →
+        τPre ≤ Real.sqrt (matForm Fe⁻¹ e') :=
+  converse_fails τPre_pos cPre
+
+/-- For every `K` there is a correlation `ρ` with `3/4 ≤ ρ² < 1` and `K² · 4(1 − ρ²) ≤ 1`. -/
+theorem exists_rho (K : ℝ) :
+    ∃ ρ : ℝ, 3 / 4 ≤ ρ ^ 2 ∧ ρ ^ 2 < 1 ∧ K ^ 2 * (4 * (1 - ρ ^ 2)) ≤ 1 := by
+  set M : ℝ := max |K| 1 with hM
+  have hM1 : 1 ≤ M := le_max_right _ _
+  have hMK : |K| ≤ M := le_max_left _ _
+  have hK2 : K ^ 2 ≤ M ^ 2 := by
+    rw [← sq_abs K]
+    exact pow_le_pow_left₀ (abs_nonneg K) hMK 2
+  have hM2 : 1 ≤ M ^ 2 := by nlinarith
+  set δ : ℝ := 1 / (8 * M ^ 2) with hδ
+  have hδM : 8 * M ^ 2 * δ = 1 := by
+    rw [hδ]
+    field_simp
+  have hδpos : 0 < δ := by
+    rw [hδ]
+    positivity
+  have hδle : δ ≤ 1 / 8 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr hM2) hδpos.le]
+  have h2 : 0 ≤ 4 * (1 - (1 - δ) ^ 2) := by nlinarith
+  have h1 : M ^ 2 * (4 * (1 - (1 - δ) ^ 2)) ≤ 1 := by nlinarith [sq_nonneg (M * δ)]
+  refine ⟨1 - δ, by nlinarith, by nlinarith, ?_⟩
+  calc K ^ 2 * (4 * (1 - (1 - δ) ^ 2)) ≤ M ^ 2 * (4 * (1 - (1 - δ) ^ 2)) := by gcongr
+    _ ≤ 1 := h1
+
+/-- **T4(c), second half — the marginal-σ check is arbitrarily blind.** No safety factor
+repairs the marginal check: for every `τ > 0`, every `c` and every `K` there are a
+positive-definite emulator Fisher matrix `Fe`, a positive-semidefinite box Fisher matrix `Fb`
+and a unit exact null `e` of the box such that the conditional σ of the emulator along `e` is
+exactly `τ/2` (so the matrix rule flags INVENTED), while at every unit exact null `e'` of the
+box the marginal σ is at least `K τ`.
+
+`σ_emu(e_R) = σ_f/2` is the level of the positive control of the pre-registration, S7 (iii):
+"A planted leak, box DFe × (R_PICPOC/R0)^ε, is flagged by every gated G-c statistic at the ε
+giving σ_emu(e_R) = σ_f/2". Witness: `Fe = (4/τ²) · [[1, ρ], [ρ, 1]]` with `ρ` close to 1,
+`Fb = diag(0, 1)`, `e = (1, 0)`. -/
+theorem marginal_check_arbitrarily_blind {τ : ℝ} (hτ : 0 < τ) (K c : ℝ) :
+    ∃ (Fe Fb : Matrix (Fin 2) (Fin 2) ℝ) (e : EuclideanSpace ℝ (Fin 2)),
+      Fe.PosDef ∧ Fb.PosSemidef ∧ ‖e‖ = 1 ∧ matForm Fb e = 0 ∧
+      1 / Real.sqrt (matForm Fe e) = τ / 2 ∧
+      Invented c τ (matForm Fe) (matForm Fb) ∧
+      ∀ e' : EuclideanSpace ℝ (Fin 2), ‖e'‖ = 1 → matForm Fb e' = 0 →
+        K * τ ≤ Real.sqrt (matForm Fe⁻¹ e') := by
+  obtain ⟨ρ, -, hρ, hK⟩ := exists_rho K
+  refine ⟨exEmu τ ρ, exBox 1, e₀, exEmu_posDef hτ.ne' hρ, exBox_posSemidef zero_le_one, norm_e₀,
+    matForm_exBox_e₀ 1, condSigma_exEmu hτ ρ, invented_exEmu hτ ρ c (matForm_exBox_e₀ 1), ?_⟩
+  intro e' he' hnull
+  have h4 : 0 < 4 * (1 - ρ ^ 2) := by linarith
+  rw [matForm_exEmu_inv_of_null hτ.ne' hρ one_ne_zero he' hnull]
+  apply Real.le_sqrt_of_sq_le
+  rw [le_div_iff₀ h4]
+  calc (K * τ) ^ 2 * (4 * (1 - ρ ^ 2)) = τ ^ 2 * (K ^ 2 * (4 * (1 - ρ ^ 2))) := by ring
+    _ ≤ τ ^ 2 * 1 := by gcongr
+    _ = τ ^ 2 := mul_one _
+
+end Converse
+
+/-! ## 5. Headline -/
+
+section Headline
+
+/-- **T4(c), second half (headline): the marginal-σ check implies the matrix rule on an exact
+null, and not conversely.**
+
+(i) In every dimension `d`: if `Fe` is a positive-definite emulator Fisher matrix, `e` a unit
+exact null of the box form `qb` and the marginal σ `√(eᵀ Fe⁻¹ e)` is below `τ`, then
+`Invented c τ (matForm Fe) qb`.
+
+(ii) Not conversely: for every `c` and every `τ > 0` there are 2×2 Fisher matrices `Fe`
+(positive definite) and `Fb` (positive semidefinite) with a unit exact null `e` of the box such
+that `Invented c τ (matForm Fe) (matForm Fb)` holds although no unit exact null `e'` of the box
+has marginal σ below `τ`.
+
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." and "Exact nulls,
+checked individually: INVENTED if σ_emu(e_R) < σ_f." Target: "for a positive-definite matrix F
+and unit e, eᵀF⁻¹e ≥ 1/(eᵀFe), so a marginal σ below τ forces a conditional σ below τ and
+therefore Invented [on an exact null of the box]; and the converse fails, i.e. a marginal-σ
+check alone is weaker than the matrix rule." -/
+theorem marginal_check_imp_matrix_rule_not_conversely :
+    (∀ (d : ℕ) (Fe : Matrix (Fin d) (Fin d) ℝ) (qb : EuclideanSpace ℝ (Fin d) → ℝ)
+        (e : EuclideanSpace ℝ (Fin d)) (c τ : ℝ),
+        Fe.PosDef → ‖e‖ = 1 → qb e = 0 → Real.sqrt (matForm Fe⁻¹ e) < τ →
+          Invented c τ (matForm Fe) qb) ∧
+    (∀ c τ : ℝ, 0 < τ →
+      ∃ (Fe Fb : Matrix (Fin 2) (Fin 2) ℝ) (e : EuclideanSpace ℝ (Fin 2)),
+        Fe.PosDef ∧ Fb.PosSemidef ∧ ‖e‖ = 1 ∧ matForm Fb e = 0 ∧
+        Invented c τ (matForm Fe) (matForm Fb) ∧
+        ∀ e' : EuclideanSpace ℝ (Fin 2), ‖e'‖ = 1 → matForm Fb e' = 0 →
+          ¬ Real.sqrt (matForm Fe⁻¹ e') < τ) := by
+  refine ⟨fun _ _ _ _ _ _ hFe he hnull h => invented_of_margSigma_lt hFe he hnull h, ?_⟩
+  intro c τ hτ
+  obtain ⟨Fe, Fb, e, h1, h2, h3, h4, -, h6, h7⟩ := converse_fails hτ c
+  exact ⟨Fe, Fb, e, h1, h2, h3, h4, h6, fun e' he' hn => not_lt.mpr (h7 e' he' hn)⟩
+
+/-- Non-vacuity of the headline at the pre-registered constants `c = 0.64`, `τ = ln 1.5`:
+part (ii) produces a concrete flagged-but-marginally-unflagged configuration. -/
+example :
+    ∃ (Fe Fb : Matrix (Fin 2) (Fin 2) ℝ) (e : EuclideanSpace ℝ (Fin 2)),
+      Fe.PosDef ∧ Fb.PosSemidef ∧ ‖e‖ = 1 ∧ matForm Fb e = 0 ∧
+      Invented cPre τPre (matForm Fe) (matForm Fb) ∧
+      ∀ e' : EuclideanSpace ℝ (Fin 2), ‖e'‖ = 1 → matForm Fb e' = 0 →
+        ¬ Real.sqrt (matForm Fe⁻¹ e') < τPre :=
+  marginal_check_imp_matrix_rule_not_conversely.2 cPre τPre τPre_pos
+
+end Headline
+
+end
+
+end EmuGates.Marginal
