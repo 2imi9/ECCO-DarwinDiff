@@ -43,7 +43,9 @@ A symmetric matrix `F` is represented by its quadratic form `q x = xᵀFx`, and 
   `ratio_bounds_of_not_flagged`, `ratio_bounds_one_dim` (not flagged implies
   `c − c/(τ²·F_box) ≤ F_emu/F_box ≤ 1/c + 1/(τ²·F_box)`); the limits `tendsto_ratio_lower`,
   `tendsto_ratio_upper`; the `σ` reading `sigma_ratio_bounds_one_dim`, `tendsto_sigma_lower`,
-  `tendsto_sigma_upper`; the summaries `tight_regime`, `tight_regime_pre` (one dimension) and
+  `tendsto_sigma_upper`, and in one dimension the exact form `not_flagged_one_dim_iff_sigma`
+  (for `τ²·F_box > 1` the rule is `σ_emu/σ_box ∈ [L(F_box), U(F_box)]` with `L → √c`,
+  `U → 1/√c`); the summaries `tight_regime`, `tight_regime_pre` (one dimension) and
   `tight_regime_directional` (any dimension, one threshold for all directions). The interval
   `[0.8, 1.25]` is the LIMIT of the pass region as `F_box → ∞`. At every finite `F_box > 0`
   the pass region is strictly wider: some passing emulator has `σ_emu/σ_box < 0.8`
@@ -972,9 +974,10 @@ unit direction with `qb x > 0`. If the pair is neither INVENTED nor LOST then
 The corrections `c/(τ²·qb x)` and `1/(τ²·qb x)` are the contribution of the slack `I/τ²`.
 They vanish as `qb x → ∞` (`tendsto_ratio_lower`, `tendsto_ratio_upper`), which leaves
 `[c, 1/c]` for the information ratio, that is `[√c, 1/√c]` for `σ_emu/σ_box`. At finite
-`qb x` (and `τ ≠ 0`) the interval is strictly wider than `[c, 1/c]`, and in one dimension its
-end points are attained by passing emulators (`sigma_ratio_lt_at_boundary`,
-`sigma_ratio_gt_at_boundary`).
+`qb x` (and `τ ≠ 0`) the interval is strictly wider than `[c, 1/c]`. In one dimension, for
+`c ≤ 1` and `τ > 0`, its upper end point is attained by a passing emulator
+(`sigma_ratio_lt_at_boundary`), and so is its lower end point when `τ²·qb x > 1`
+(`sigma_ratio_gt_at_boundary`).
 
 Pre-registration: "Where the box constrains tightly, the I/τ² term is negligible and the rule
 is σ_emu/σ_box ∈ [0.8, 1.25]."
@@ -1162,8 +1165,8 @@ theorem sigma_bounds_core {c s e b : ℝ} (hc : 0 < c) (hs : 0 ≤ s) (hT : s < 
   · exact one_div_le_one_div_of_le (Real.sqrt_pos.mpr hLpos) (Real.sqrt_le_sqrt hL)
 
 /-- **T4(d) (`σ` reading, directional form).** Let `0 < c` and let `x` be a unit direction
-with `τ²·qb x > 1` (the box's conditional `σ_box(x) = 1/√(qb x)` is below `τ`; in particular
-`τ ≠ 0` and `qb x > 0`). If the pair is neither INVENTED nor LOST then `qe x > 0` and
+with `τ²·qb x > 1` (the box's conditional `σ_box(x) = 1/√(qb x)` is below `|τ|`; in
+particular `τ ≠ 0` and `qb x > 0`). If the pair is neither INVENTED nor LOST then `qe x > 0` and
 
 `1/√(1/c + 1/(τ²·qb x)) ≤ σ_emu(x)/σ_box(x) ≤ 1/√(c − c/(τ²·qb x))`,
 
@@ -1243,6 +1246,72 @@ theorem sqrt_ratio_bounds_one_dim {c τ Fe Fb : ℝ} (hc : 0 < c) (hT : 1 < τ ^
     linarith
   rw [sigma_ratio_eq_sqrt h0 hFb] at h1 h2
   exact ⟨h0, h1, h2⟩
+
+/-- **T4(d) (`σ` reading, one dimension, exact form).** For `0 < c`, `F_emu > 0` and
+`τ²·F_box > 1`, the one-dimensional pair is neither INVENTED nor LOST if and only if
+
+`1/√(1/c + 1/(τ²·F_box)) ≤ σ_emu/σ_box ≤ 1/√(c − c/(τ²·F_box))`,
+
+with `σ_emu/σ_box = (1/√F_emu)/(1/√F_box)`. So in this regime the rule IS the statement that
+`σ_emu/σ_box` lies in an interval; its end points are strictly outside `[√c, 1/√c]`
+(`sigma_bounds_strict`) and tend to `√c` and `1/√c` as `F_box → ∞` (`tendsto_sigma_lower`,
+`tendsto_sigma_upper`). (`F_emu > 0` keeps `σ_emu` a genuine number; a pair that is not
+flagged has `F_emu > 0` anyway, by `sigma_ratio_bounds_one_dim`.)
+
+Pre-registration: "Where the box constrains tightly, the I/τ² term is negligible and the rule
+is σ_emu/σ_box ∈ [0.8, 1.25]." -/
+theorem not_flagged_one_dim_iff_sigma {c τ Fe Fb : ℝ} (hc : 0 < c) (hFe : 0 < Fe)
+    (hT : 1 < τ ^ 2 * Fb) :
+    (¬ Invented c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2) ∧
+        ¬ Lost c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2)) ↔
+      (1 / Real.sqrt (1 / c + 1 / (τ ^ 2 * Fb)) ≤ (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) ∧
+        (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) ≤ 1 / Real.sqrt (c - c / (τ ^ 2 * Fb))) := by
+  have hFb : 0 < Fb := by
+    by_contra h
+    have h3 := mul_nonpos_of_nonneg_of_nonpos (sq_nonneg τ) (not_lt.mp h)
+    linarith
+  have h0 : 0 < τ ^ 2 * Fb := by linarith
+  have hlow : 0 < c - c / (τ ^ 2 * Fb) := ratio_lower_pos hc hT
+  have hr : 0 < Fe / Fb := div_pos hFe hFb
+  have hup : 0 < 1 / c + 1 / (τ ^ 2 * Fb) := by positivity
+  constructor
+  · rintro ⟨hI, hL⟩
+    exact (sigma_ratio_bounds_one_dim hc hT hI hL).2
+  · rintro ⟨h1, h2⟩
+    rw [sigma_ratio_eq hFe hFb] at h1 h2
+    have hsr : 0 < Real.sqrt (Fe / Fb) := Real.sqrt_pos.mpr hr
+    have hsU : 0 < Real.sqrt (1 / c + 1 / (τ ^ 2 * Fb)) := Real.sqrt_pos.mpr hup
+    have hsL : 0 < Real.sqrt (c - c / (τ ^ 2 * Fb)) := Real.sqrt_pos.mpr hlow
+    have a1 : Real.sqrt (Fe / Fb) ≤ Real.sqrt (1 / c + 1 / (τ ^ 2 * Fb)) :=
+      (one_div_le_one_div hsU hsr).mp h1
+    have a2 : Real.sqrt (c - c / (τ ^ 2 * Fb)) ≤ Real.sqrt (Fe / Fb) :=
+      (one_div_le_one_div hsr hsL).mp h2
+    have b1 : Fe / Fb ≤ 1 / c + 1 / (τ ^ 2 * Fb) := (Real.sqrt_le_sqrt_iff hup.le).mp a1
+    have b2 : c - c / (τ ^ 2 * Fb) ≤ Fe / Fb := (Real.sqrt_le_sqrt_iff hr.le).mp a2
+    exact (not_flagged_one_dim_iff hc hFb).mpr ⟨b2, b1⟩
+
+/-- T4(d), `σ` reading, one dimension, exact form, at the pre-registered constants
+`c = 0.64`, `τ = ln 1.5`. The two end points tend to `0.8` and `1.25`
+(`tendsto_sigma_lower_pre`, `tendsto_sigma_upper_pre`) and are strictly outside `[0.8, 1.25]`
+at every finite `F_box` (`sigma_bounds_strict_pre`). -/
+theorem not_flagged_one_dim_iff_sigma_pre {Fe Fb : ℝ} (hFe : 0 < Fe)
+    (hT : 1 < τPre ^ 2 * Fb) :
+    (¬ Invented cPre τPre (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2) ∧
+        ¬ Lost cPre τPre (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2)) ↔
+      (1 / Real.sqrt (1 / cPre + 1 / (τPre ^ 2 * Fb)) ≤
+          (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) ∧
+        (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) ≤
+          1 / Real.sqrt (cPre - cPre / (τPre ^ 2 * Fb))) :=
+  not_flagged_one_dim_iff_sigma cPre_pos hFe hT
+
+/-- At the pre-registered constants and every finite `F` with `τ²·F > 1`, the lower `σ` bound
+is strictly below `0.8` and the upper `σ` bound strictly above `1.25`. -/
+theorem sigma_bounds_strict_pre {F : ℝ} (hT : 1 < τPre ^ 2 * F) :
+    1 / Real.sqrt (1 / cPre + 1 / (τPre ^ 2 * F)) < 4 / 5 ∧
+      5 / 4 < 1 / Real.sqrt (cPre - cPre / (τPre ^ 2 * F)) := by
+  have e : (1 : ℝ) / (4 / 5) = 5 / 4 := by norm_num
+  have h := sigma_bounds_strict cPre_pos hT
+  rwa [sqrt_cPre, e] at h
 
 /-- **T4(d), limit of the lower `σ` bound.** For `0 < c`,
 `1/√(1/c + 1/(τ²·F)) → √c` as `F → ∞`. -/
@@ -1716,6 +1785,14 @@ theorem not_flagged_of_fisherErrLe {c τ : ℝ} (hc : 1 / 2 ≤ c) (hτ : 0 < τ
     ¬ Invented c τ qe qb ∧ ¬ Lost c τ qe qb :=
   not_flagged_of_ratioLe hc
     ((fisherErrLe_half_log_inv_iff (by linarith) hτ hqe hqb hqe0 hqb0).mp h)
+
+/-- T4(e) with any reported bound: if `E_F ≤ t` and `t ≤ ½·ln(1/c)` (same hypotheses as
+`not_flagged_of_fisherErrLe`) then the pair is neither INVENTED nor LOST. -/
+theorem not_flagged_of_fisherErrLe_of_le {c τ t : ℝ} (hc : 1 / 2 ≤ c) (hτ : 0 < τ)
+    {qe qb : V → ℝ} (hqe : ∀ x, 0 ≤ qe x) (hqb : ∀ x, 0 ≤ qb x) (hqe0 : qe 0 = 0)
+    (hqb0 : qb 0 = 0) (h : FisherErrLe τ qe qb t) (ht : t ≤ 1 / 2 * Real.log (1 / c)) :
+    ¬ Invented c τ qe qb ∧ ¬ Lost c τ qe qb :=
+  not_flagged_of_fisherErrLe hc hτ hqe hqb hqe0 hqb0 (fisherErrLe_mono h ht)
 
 /-- **T4(e), Fisher forms.** For Jacobians `J̃`, `J`, `c ≥ 1/2` and `τ > 0`: if
 `E_F ≤ ½·ln(1/c)` then the pair of Fisher forms is neither INVENTED nor LOST. -/
