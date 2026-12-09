@@ -12,7 +12,8 @@ value `C` (the project's band is ±40%, `b = 2/5`).  Two poolers are compared:
 This file machine-checks the three elementary facts of claim T9.
 
 * **T9 (i)**  `G ≤ A` for every positive field, with equality exactly when the field is
-  constant: `geoPool_le_arithPool`, `geoPool_lt_arithPool`, `geoPool_eq_arithPool_iff`.
+  constant: `geoPool_le_arithPool`, `geoPool_lt_arithPool`, `geoPool_eq_arithPool_iff`.  The
+  inequality also holds with any normalised cell weights (`weighted_geo_le_arith`).
 * **T9 (ii)** For `σ ≥ 0`, `exp(σ²/2) = 1.4` exactly when `σ = √(2 ln 1.4)`:
   `exp_half_sq_eq_seven_fifths_iff`; the monotone reading `exp_half_sq_le_seven_fifths_iff`;
   the enclosure `0.8203 < √(2 ln 1.4) < 0.8204` (`sqrt_two_log_seven_fifths_gt`, `..._lt`).
@@ -21,19 +22,28 @@ This file machine-checks the three elementary facts of claim T9.
   `A` inside) and one whose pass is *destroyed* (`G` inside, `A` above):
   `pass_fail_effect_not_one_directional`.  What the inflation can and cannot do to a verdict
   is classified completely (`inflation_table`, `verdicts_differ_iff`,
-  `above_band_stays_above`, `below_band_of_arith_below`, `pass_can_survive_iff`,
-  `overshoot_possible_iff`), also for the two poolers of an actual field
-  (`pooler_pass_fail_effect`, `pooler_verdicts_differ_iff`, `manufactured_pass_field`,
+  `verdicts_differ_iff_strips`, `above_band_stays_above`, `below_band_of_arith_below`,
+  `pass_can_survive_iff`, `overshoot_possible_iff`), also for the two poolers of an actual
+  field (`pooler_pass_fail_effect`, `pooler_verdicts_differ_iff`, `manufactured_pass_field`,
   `destroyed_pass_field`), and in terms of the dispersion `σ` when `k = exp(σ²/2)`
-  (`arith_inBand_iff_of_geo_le`, `arith_inBand_iff_of_geo_inBand`, `centred_arith_inBand_iff`).
-  Pre-registered ±40% instance: `pass_fail_effect_pre`, `centred_arith_inBand_pre_iff`.
+  (`arith_inBand_iff_of_geo_le`, `arith_inBand_iff_of_geo_inBand`, `centred_arith_inBand_iff`,
+  `pass_can_survive_sigma_iff`, `every_pass_destroyed_sigma`).
+  Pre-registered ±40% instance: `pass_fail_effect_pre`; `centred_arith_inBand_pre_iff` (a
+  perfectly centred field passes arithmetically iff `σ ≤ √(2 ln 1.4)`; for the poolers of an
+  actual field, `centred_field_arithPool_inBand_pre_iff`); `pass_can_survive_sigma_pre_iff`
+  (some geometric pass survives the arithmetic collapse iff `σ ≤ √(2 ln (7/3))`, and
+  `1.301 < √(2 ln (7/3)) < 1.302`).
 
-Scope.  The identity `arithmetic mean = geometric mean × exp(σ²/2)` for a log-normal field is
-a probabilistic statement and is NOT proved in this file.  Here `k` is an abstract inflation
-factor `A / G`; part (i) shows that for every positive field it is `≥ 1`, and `> 1` exactly
-when the field is not constant (`one_le_inflation`, `one_lt_inflation_iff`), and every pair
-`0 < G`, `A = k·G` with `k ≥ 1` is the pair of poolers of a positive two-cell field
-(`exists_two_cell_field`).  Claim T9 does not involve the structural factor `c` or the range
+Scope.  The identity `arithmetic mean = geometric mean × exp(σ²/2)` with `σ` the standard
+deviation of the logs is a probabilistic statement about log-normal fields and is NOT proved
+in this file.  Here `k` is an abstract inflation factor `A / G`; part (i) shows that for every
+positive field it is `≥ 1`, and `> 1` exactly when the field is not constant
+(`one_le_inflation`, `one_lt_inflation_iff`), and every pair `0 < G`, `A = k·G` with `k ≥ 1`
+is the pair of poolers of a positive two-cell field (`exists_two_cell_field`).  The form
+`A = exp(σ²/2)·G` itself needs no assumption: every positive field satisfies it with exactly
+one `σ ≥ 0`, its effective dispersion `√(2 ln (A/G))` (`arithPool_eq_exp_mul_geoPool`,
+`effDispersion_unique`); the log-normal identity would identify that `σ` with the standard
+deviation of the logs.  Claim T9 does not involve the structural factor `c` or the range
 width `τ` of the gate rule, so there is no `cPre`/`τPre` instance in this file; the
 pre-registered numbers here are the ±40% band (`bPre = 2/5`) and the inflation `7/5 = 1.4`.
 -/
@@ -83,9 +93,9 @@ theorem sum_eq_card_mul_arithPool [Nonempty ι] (x : ι → ℝ) :
   unfold arithPool
   field_simp
 
-/-- The geometric pooler is the usual geometric mean: for a positive field,
-`geoPool x = (∏ i, x i) ^ (1/n)`. -/
-theorem geoPool_eq_prod_rpow {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
+/-- The geometric pooler is the usual geometric mean: for a positive field over a nonempty
+index type, `geoPool x = (∏ i, x i) ^ (1/n)`. -/
+theorem geoPool_eq_prod_rpow [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
     geoPool x = (∏ i, x i) ^ ((Fintype.card ι : ℝ)⁻¹) := by
   rw [Real.rpow_def_of_pos (Finset.prod_pos fun i _ => hx i),
     Real.log_prod (fun i _ => (hx i).ne'), geoPool, div_eq_mul_inv]
@@ -168,14 +178,21 @@ For every positive per-cell field `x` over a nonempty finite index type, the geo
 Formalises claim T9 (i): "Geometric mean ≤ arithmetic mean for positive reals (Mathlib has
 it; restate in our terms)", and the clause "while A ≥ G always" of T9 (iii).
 
-Both hypotheses are needed for this formulation: on an empty index type, or on a field with a
-non-positive cell, `geoPool` is a conventional value (not the geometric mean) and the
-inequality can fail; see the two examples that follow the theorem. -/
+Changed vs target: nothing.  Positivity is in the claim ("for positive reals"); a nonempty
+index type is implicit in "mean".  Both hypotheses are needed for this formulation: on an
+empty index type, or on a field with a non-positive cell, `geoPool` is a conventional value
+(not the geometric mean) and the inequality can fail; see the two convention checks that
+follow the first example. -/
 theorem geoPool_le_arithPool [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
     geoPool x ≤ arithPool x :=
   calc geoPool x ≤ Real.exp (Real.log (arithPool x)) :=
         Real.exp_le_exp.mpr (mean_log_le_log_arithPool hx)
     _ = arithPool x := Real.exp_log (arithPool_pos hx)
+
+/-- Non-vacuity of T9 (i): the theorem applied to the two-cell field `(1, 4)`, hypothesis
+discharged.  (Its poolers are `2` and `5/2`; see the examples after `geoPool_two`.) -/
+example : geoPool ![(1 : ℝ), 4] ≤ arithPool ![(1 : ℝ), 4] :=
+  geoPool_le_arithPool (by intro i; fin_cases i <;> simp)
 
 /-- Why `[Nonempty ι]` is assumed (a check of Lean's conventions, not a mathematical
 statement): on an empty index type the empty sums and the division by `n = 0` give
@@ -240,6 +257,38 @@ theorem geoPool_eq_arithPool_iff [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 <
     by_contra! hne
     exact (geoPool_lt_arithPool hx hne).ne h
   · exact geoPool_eq_arithPool_of_const hx
+
+/-- **T9 (i) with cell weights.** For any nonnegative cell weights `w` summing to `1` (for
+instance area fractions) and any positive field, the weighted geometric pooler
+`exp (∑ i, w i · log (x i))` is at most the weighted arithmetic pooler `∑ i, w i · x i`.
+
+This is Mathlib's weighted AM–GM inequality (`Real.geom_mean_le_arith_mean_weighted`)
+restated in pooler terms ("Mathlib has it; restate in our terms"); `geoPool_le_arithPool` is
+the case of uniform weights `w i = 1/n` (checked in the example below).  So the value bias of
+the arithmetic collapse is one-directional under any nonnegative normalised weighting, and
+`verdicts_differ_iff_of_le` applies to weighted poolers as well.  (The weights summing to `1`
+force the index type to be nonempty.) -/
+theorem weighted_geo_le_arith {w x : ι → ℝ} (hw : ∀ i, 0 ≤ w i) (hw1 : ∑ i, w i = 1)
+    (hx : ∀ i, 0 < x i) :
+    Real.exp (∑ i, w i * Real.log (x i)) ≤ ∑ i, w i * x i := by
+  have h := Real.geom_mean_le_arith_mean_weighted Finset.univ w x (fun i _ => hw i) hw1
+    (fun i _ => (hx i).le)
+  have e : ∏ i, x i ^ w i = Real.exp (∑ i, w i * Real.log (x i)) := by
+    rw [Real.exp_sum]
+    refine Finset.prod_congr rfl fun i _ => ?_
+    rw [Real.rpow_def_of_pos (hx i), mul_comm]
+  rwa [e] at h
+
+/-- Consistency check and non-vacuity of the weighted statement: with uniform weights
+`w i = 1/n` it is exactly the unweighted T9 (i). -/
+example [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) : geoPool x ≤ arithPool x := by
+  have hn : (Fintype.card ι : ℝ) ≠ 0 := (card_pos_real (ι := ι)).ne'
+  have hw1 : ∑ _i : ι, (Fintype.card ι : ℝ)⁻¹ = 1 := by
+    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_inv_cancel₀ hn]
+  have h := weighted_geo_le_arith (w := fun _ : ι => (Fintype.card ι : ℝ)⁻¹)
+    (fun _ => inv_nonneg.mpr (Nat.cast_nonneg _)) hw1 hx
+  rw [← Finset.mul_sum, ← Finset.mul_sum, ← div_eq_inv_mul, ← div_eq_inv_mul] at h
+  exact h
 
 /-- The **inflation factor** `k = A / G` of a field: arithmetic pooler over geometric pooler.
 (The denominator is an exponential, hence never zero.) -/
@@ -321,8 +370,8 @@ theorem exists_two_cell_field {G k : ℝ} (hG : 0 < G) (hk : 1 ≤ k) :
   · rw [arithPool_two]
     ring
 
-/-- Non-vacuity of T9 (i): the two-cell field `(1, 4)` has geometric pooler `2` and arithmetic
-pooler `5/2`. -/
+/-- The numbers behind the non-vacuity example of T9 (i): the two-cell field `(1, 4)` has
+geometric pooler `2` and arithmetic pooler `5/2`. -/
 example : geoPool ![(1 : ℝ), 4] = 2 ∧ arithPool ![(1 : ℝ), 4] = 5 / 2 := by
   refine ⟨?_, ?_⟩
   · rw [geoPool_two (by norm_num) (by norm_num), show (1 : ℝ) * 4 = 2 ^ 2 by norm_num,
@@ -330,9 +379,14 @@ example : geoPool ![(1 : ℝ), 4] = 2 ∧ arithPool ![(1 : ℝ), 4] = 5 / 2 := b
   · rw [arithPool_two]
     norm_num
 
-/-- Non-vacuity of T9 (i): the theorem applied to the field `(1, 4)`, hypothesis discharged. -/
-example : geoPool ![(1 : ℝ), 4] ≤ arithPool ![(1 : ℝ), 4] :=
-  geoPool_le_arithPool (by intro i; fin_cases i <;> simp)
+/-- Non-vacuity of the weighted statement with unequal weights: weights `(1/4, 3/4)` on the
+field `(1, 4)`. -/
+example :
+    Real.exp ((1 / 4 : ℝ) * Real.log 1 + 3 / 4 * Real.log 4) ≤ 1 / 4 * 1 + 3 / 4 * 4 := by
+  have h := weighted_geo_le_arith (w := ![(1 / 4 : ℝ), 3 / 4]) (x := ![(1 : ℝ), 4])
+    (by intro i; fin_cases i <;> norm_num) (by norm_num [Fin.sum_univ_two])
+    (by intro i; fin_cases i <;> norm_num)
+  simpa [Fin.sum_univ_two] using h
 
 /-- Non-vacuity of the strict case: the field `(1, 4)` is not constant. -/
 example : geoPool ![(1 : ℝ), 4] < arithPool ![(1 : ℝ), 4] :=
@@ -425,11 +479,18 @@ theorem exp_half_sq_lt_iff {σ k : ℝ} (hσ : 0 ≤ σ) (hk : 1 ≤ k) :
 For `σ ≥ 0`: `exp(σ²/2) = 7/5` if and only if `σ = √(2·ln(7/5))`.
 
 Formalises claim T9 (ii): "exp(σ²/2) = 1.4 exactly when σ = √(2·ln 1.4) for σ ≥ 0", i.e. the
-project's "decisive threshold of σ = √(2 ln 1.4) = 0.820".  (`7/5` is `1.4`; the same
-statement with the decimal literal is `exp_half_sq_eq_one_point_four_iff`.) -/
+project's "decisive threshold of σ = √(2 ln 1.4) = 0.820".
+
+Changed vs target: nothing.  `1.4` is written as the rational `7/5`; the same statement with
+the decimal literal is `exp_half_sq_eq_one_point_four_iff`, and the version for every real
+`σ` (with `|σ|`) is `exp_half_sq_eq_iff_abs`. -/
 theorem exp_half_sq_eq_seven_fifths_iff {σ : ℝ} (hσ : 0 ≤ σ) :
     Real.exp (σ ^ 2 / 2) = 7 / 5 ↔ σ = Real.sqrt (2 * Real.log (7 / 5)) :=
   exp_half_sq_eq_iff hσ (by norm_num)
+
+/-- Non-vacuity of T9 (ii): the threshold itself is `≥ 0` and satisfies the equation. -/
+example : Real.exp (Real.sqrt (2 * Real.log (7 / 5)) ^ 2 / 2) = 7 / 5 :=
+  (exp_half_sq_eq_seven_fifths_iff (Real.sqrt_nonneg _)).mpr rfl
 
 /-- T9 (ii) with the decimal literal `1.4`, verbatim as in the claim. -/
 theorem exp_half_sq_eq_one_point_four_iff {σ : ℝ} (hσ : 0 ≤ σ) :
@@ -493,10 +554,6 @@ theorem sqrt_two_log_seven_fifths_approx :
   rw [abs_lt]
   constructor <;> norm_num at h1 h2 ⊢ <;> linarith
 
-/-- Non-vacuity of T9 (ii): the threshold itself satisfies the equation. -/
-example : Real.exp (Real.sqrt (2 * Real.log (7 / 5)) ^ 2 / 2) = 7 / 5 :=
-  (exp_half_sq_eq_seven_fifths_iff (Real.sqrt_nonneg _)).mpr rfl
-
 /-- Non-vacuity of the monotone reading, below the threshold: at `σ = 0.21` the inflation is
 below `1.4`. -/
 example : Real.exp ((0.21 : ℝ) ^ 2 / 2) < 7 / 5 :=
@@ -530,7 +587,8 @@ with `0 < C`, `0 ≤ b < 1` the complete table of what can happen is (`inflation
 Row "below": `below_below_possible`, `manufactured_pass_possible`, `overshoot_possible_iff`.
 Row "inside": `below_band_of_arith_below`, `pass_can_survive_iff`, `destroyed_pass_possible`.
 Row "above": `above_band_stays_above`, `above_above_possible`.  The verdicts of the two values
-therefore differ in exactly two ways, `verdicts_differ_iff`. -/
+therefore differ in exactly two ways (`verdicts_differ_iff`), and exactly for the geometric
+centres in two strips, one below each edge of the band (`verdicts_differ_iff_strips`). -/
 
 /-- `InBand C b v`: the value `v` passes, i.e. lies in the closed band `[C(1−b), C(1+b)]`. -/
 def InBand (C b v : ℝ) : Prop :=
@@ -559,9 +617,15 @@ theorem inBand_iff_abs_rel_err {C b v : ℝ} (hC : 0 < C) : InBand C b v ↔ |v 
 /-- **T9 (iii) (the value bias is one-directional).** With `G > 0` and `k > 1` the arithmetic
 value `A = k·G` is strictly above the geometric centre `G`.
 
-Formalises "while A ≥ G always; so the value bias is one-directional". -/
+Formalises "while A ≥ G always; so the value bias is one-directional".  (Under the claim's
+`k > 1` the inequality is strict; for the poolers of an actual field, where `k ≥ 1`, it is
+`geoPool_le_arithPool`.) -/
 theorem lt_inflated {G k : ℝ} (hG : 0 < G) (hk : 1 < k) : G < k * G :=
   lt_mul_of_one_lt_left hG hk
+
+/-- Non-vacuity: `G = 2`, `k = 3/2`. -/
+example : (2 : ℝ) < 3 / 2 * 2 :=
+  lt_inflated (by norm_num) (by norm_num)
 
 /-- Exact condition for a manufactured pass.  For an inflation `k > 1`, a geometric centre
 `G > 0` below the band with `k·G` inside the band exists if and only if the band is nonempty
@@ -589,19 +653,44 @@ theorem destroyed_pass_possible_iff {C b k : ℝ} (hk : 1 < k) :
   · rintro ⟨hu, hlu⟩
     exact ⟨C * (1 + b), hu, hlu, le_rfl, lt_inflated hu hk⟩
 
+/-- Why a band narrower than ±100% (a positive lower edge) is assumed for the manufactured
+half: for `C = 1`, `b = 1` the band is `[0, 2]`, no positive geometric centre lies below it,
+and no inflation `k > 1` can manufacture a pass.  So the claim's sentence, read without any
+restriction on `b`, would be false. -/
+example (k : ℝ) (hk : 1 < k) :
+    ¬ ∃ G : ℝ, 0 < G ∧ G < 1 * (1 - 1) ∧ 1 * (1 - 1) ≤ k * G ∧ k * G ≤ 1 * (1 + 1) := by
+  rw [manufactured_pass_possible_iff hk]
+  norm_num
+
+/-- Why a nonempty band (`b ≥ 0` for `C > 0`) is assumed for the destroyed half: for `C = 1`,
+`b = -1/2` the "band" `[3/2, 1/2]` is empty, so there is no pass to destroy. -/
+example (k : ℝ) (hk : 1 < k) :
+    ¬ ∃ G : ℝ, 0 < G ∧ 1 * (1 - (-1 / 2)) ≤ G ∧ G ≤ 1 * (1 + (-1 / 2)) ∧
+      1 * (1 + (-1 / 2)) < k * G := by
+  rw [destroyed_pass_possible_iff hk]
+  norm_num
+
 /-- **T9 (iii) (a manufactured pass is possible for every `k > 1`).**
 For a band with `0 < C`, `0 ≤ b < 1` and every inflation `k > 1` there is a geometric centre
 `G > 0` *below* the band whose arithmetic value `k·G` is *inside* the band.
 
 Formalises "a "manufactured pass" (G below the band, A inside) ... possible for every k > 1"
 and the note's "below the band that inflation manufactures passes".
-The hypotheses are weaker than the claim's `0 < b < 1` (`0 ≤ b` suffices).  `0 < C` and
-`b < 1` make the lower edge `C(1−b)` positive; without a positive lower edge no positive
-centre lies below the band and the statement is false (`manufactured_pass_possible_iff`). -/
+
+Changed vs target: the claim's sentence leaves the ranges of `C` and `b` implicit; `0 < C`
+and `0 ≤ b < 1` are assumed here.  `0 < C` and `b < 1` make the lower edge `C(1−b)` positive;
+without a positive lower edge no positive centre lies below the band and the statement is
+false (`manufactured_pass_possible_iff` is the exact condition). -/
 theorem manufactured_pass_possible {C b k : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hb1 : b < 1)
     (hk : 1 < k) :
     ∃ G : ℝ, 0 < G ∧ G < C * (1 - b) ∧ C * (1 - b) ≤ k * G ∧ k * G ≤ C * (1 + b) :=
   (manufactured_pass_possible_iff hk).mpr ⟨mul_pos hC (by linarith), by nlinarith⟩
+
+/-- Non-vacuity: `C = 1`, `b = 2/5`, `k = 3/2`, every hypothesis discharged. -/
+example :
+    ∃ G : ℝ, 0 < G ∧ G < 1 * (1 - 2 / 5) ∧ 1 * (1 - 2 / 5) ≤ 3 / 2 * G ∧
+      3 / 2 * G ≤ 1 * (1 + 2 / 5) :=
+  manufactured_pass_possible one_pos (by norm_num) (by norm_num) (by norm_num)
 
 /-- **T9 (iii) (a destroyed pass is possible for every `k > 1`).**
 For a band with `0 < C`, `0 ≤ b` and every inflation `k > 1` there is a geometric centre
@@ -610,11 +699,19 @@ For a band with `0 < C`, `0 ≤ b` and every inflation `k > 1` there is a geomet
 Formalises "a "destroyed pass" (G inside, A above) ... possible for every k > 1" and the
 note's "*inside* it the same inflation carries the estimate out the top and **destroys**
 them".
-The hypotheses are weaker than the claim's `0 < b < 1` (`0 ≤ b` suffices, `b < 1` is not
-used); the exact condition is `destroyed_pass_possible_iff`. -/
+
+Changed vs target: the claim's sentence leaves the ranges of `C` and `b` implicit; `0 < C`
+and `0 ≤ b` are assumed here (`b < 1` is not needed for this half).  The exact condition is
+`destroyed_pass_possible_iff`: the band must be nonempty with a positive upper edge. -/
 theorem destroyed_pass_possible {C b k : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hk : 1 < k) :
     ∃ G : ℝ, 0 < G ∧ C * (1 - b) ≤ G ∧ G ≤ C * (1 + b) ∧ C * (1 + b) < k * G :=
   (destroyed_pass_possible_iff hk).mpr ⟨mul_pos hC (by linarith), by nlinarith⟩
+
+/-- Non-vacuity: `C = 1`, `b = 2/5`, `k = 3/2`, every hypothesis discharged. -/
+example :
+    ∃ G : ℝ, 0 < G ∧ 1 * (1 - 2 / 5) ≤ G ∧ G ≤ 1 * (1 + 2 / 5) ∧
+      1 * (1 + 2 / 5) < 3 / 2 * G :=
+  destroyed_pass_possible one_pos (by norm_num) (by norm_num)
 
 /-- A manufactured pass with nothing on an edge: for `0 < C`, `0 < b < 1`, `k > 1` there is
 `G > 0` strictly below the band with `k·G` strictly inside it.  (So the existence in
@@ -703,6 +800,10 @@ theorem above_band_stays_above {C b G k : ℝ} (hG : 0 < G) (hk : 1 < k)
     (h : C * (1 + b) < G) : C * (1 + b) < k * G :=
   h.trans (lt_inflated hG hk)
 
+/-- Non-vacuity: `C = 1`, `b = 2/5`, `G = 2` (above `1.4`), `k = 3/2`. -/
+example : (1 : ℝ) * (1 + 2 / 5) < 3 / 2 * 2 :=
+  above_band_stays_above (by norm_num) (by norm_num) (by norm_num)
+
 /-- Impossible direction 1, as a verdict: an above-the-band centre is failed by the
 arithmetic value too. -/
 theorem not_inBand_of_above_band {C b G k : ℝ} (hG : 0 < G) (hk : 1 < k)
@@ -714,6 +815,10 @@ if `A = k·G` is below the band then so is `G`. -/
 theorem below_band_of_arith_below {C b G k : ℝ} (hG : 0 < G) (hk : 1 < k)
     (h : k * G < C * (1 - b)) : G < C * (1 - b) :=
   (lt_inflated hG hk).trans h
+
+/-- Non-vacuity: `C = 1`, `b = 2/5`, `G = 1/3`, `k = 3/2` (`A = 1/2` is below `0.6`). -/
+example : (1 / 3 : ℝ) < 1 * (1 - 2 / 5) :=
+  below_band_of_arith_below (k := 3 / 2) (by norm_num) (by norm_num) (by norm_num)
 
 /-- The comparison of two verdicts when one value is at most the other (`G ≤ A`): the
 verdicts differ exactly when `G` is below the band and `A` inside, or `G` inside and `A`
@@ -754,6 +859,49 @@ example : ¬ (InBand 1 (2 / 5) (1 / 2 : ℝ) ↔ InBand 1 (2 / 5) (3 / 2 * (1 / 
   (verdicts_differ_iff (by norm_num) (by norm_num)).mpr
     (Or.inl ⟨by norm_num, by unfold InBand; norm_num⟩)
 
+/-- The arithmetic value `A = k·G` of a geometric centre `G > 0` passes exactly when the
+inflation lies in the window `C(1−b)/G ≤ k ≤ C(1+b)/G`. -/
+theorem arith_inBand_iff_inflation_window {C b G k : ℝ} (hG : 0 < G) :
+    InBand C b (k * G) ↔ C * (1 - b) / G ≤ k ∧ k ≤ C * (1 + b) / G := by
+  rw [InBand, div_le_iff₀ hG, le_div_iff₀ hG]
+
+/-- Non-vacuity: `C = 1`, `b = 2/5`, `G = 1/2`, `k = 3/2` (the window is `[1.2, 2.8]`). -/
+example :
+    InBand 1 (2 / 5) (3 / 2 * (1 / 2 : ℝ)) ↔
+      (1 : ℝ) * (1 - 2 / 5) / (1 / 2) ≤ 3 / 2 ∧ (3 / 2 : ℝ) ≤ 1 * (1 + 2 / 5) / (1 / 2) :=
+  arith_inBand_iff_inflation_window (by norm_num)
+
+/-- **T9 (iii), which centres are affected.** With `G > 0` and `k > 1`, the two verdicts
+differ exactly for the geometric centres in two strips, one hanging below each edge of the
+band:
+* manufactured pass: `C(1−b)/k ≤ G < C(1−b)`, together with `G ≤ C(1+b)/k`,
+* destroyed pass: `C(1+b)/k < G ≤ C(1+b)`, together with `C(1−b) ≤ G`.
+
+Every other geometric centre keeps its verdict.  (For `C > 0` the two "together with"
+conditions are automatic as long as the inflation does not exceed the ratio of the band
+edges, `k(1−b) ≤ 1+b`; beyond it the destroyed strip is the whole band,
+`every_pass_destroyed`.) -/
+theorem verdicts_differ_iff_strips {C b G k : ℝ} (hG : 0 < G) (hk : 1 < k) :
+    ¬ (InBand C b G ↔ InBand C b (k * G)) ↔
+      (C * (1 - b) / k ≤ G ∧ G < C * (1 - b) ∧ G ≤ C * (1 + b) / k) ∨
+        (C * (1 - b) ≤ G ∧ C * (1 + b) / k < G ∧ G ≤ C * (1 + b)) := by
+  have hk0 : 0 < k := by linarith
+  rw [verdicts_differ_iff hG hk, InBand, InBand, div_le_iff₀' hk0, le_div_iff₀' hk0,
+    div_lt_iff₀' hk0]
+  constructor
+  · rintro (⟨h1, h2, h3⟩ | ⟨⟨h1, h2⟩, h3⟩)
+    · exact Or.inl ⟨h2, h1, h3⟩
+    · exact Or.inr ⟨h1, h3, h2⟩
+  · rintro (⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩)
+    · exact Or.inl ⟨h2, h1, h3⟩
+    · exact Or.inr ⟨⟨h1, h3⟩, h2⟩
+
+/-- Non-vacuity of the strips: at `C = 1`, `b = 2/5`, `k = 3/2` the centre `G = 1` lies in the
+destroyed strip `(14/15, 7/5]`, so its two verdicts differ. -/
+example : ¬ (InBand 1 (2 / 5) (1 : ℝ) ↔ InBand 1 (2 / 5) (3 / 2 * (1 : ℝ))) :=
+  (verdicts_differ_iff_strips one_pos (by norm_num)).mpr
+    (Or.inr ⟨by norm_num, by norm_num, by norm_num⟩)
+
 /-- A destroyed pass is always destroyed out of the top of the band. -/
 theorem destroyed_only_upward {C b G k : ℝ} (hG : 0 < G) (hk : 1 < k)
     (hGin : InBand C b G) (hA : ¬ InBand C b (k * G)) : C * (1 + b) < k * G := by
@@ -781,9 +929,10 @@ theorem verdict_changes_both_ways {C b k : ℝ} (hC : 0 < C) (hb0 : 0 < b) (hb1 
 
 /-! ### The entries of the table that depend on the size of `k`, and the complete table -/
 
-/-- A geometric pass can survive the inflation `k > 1` if and only if `k(1 − b) ≤ 1 + b`,
-i.e. the inflation does not exceed the ratio `(1+b)/(1−b)` of the band edges. -/
-theorem pass_can_survive_iff {C b k : ℝ} (hC : 0 < C) (hk : 1 < k) :
+/-- A geometric pass can survive the inflation `k ≥ 1` (some geometric centre `G > 0` inside
+the band has `A = k·G` inside the band too) if and only if `k(1 − b) ≤ 1 + b`; for `b < 1`
+this says that the inflation does not exceed the ratio `(1+b)/(1−b)` of the band edges. -/
+theorem pass_can_survive_iff {C b k : ℝ} (hC : 0 < C) (hk : 1 ≤ k) :
     (∃ G : ℝ, 0 < G ∧ InBand C b G ∧ InBand C b (k * G)) ↔ k * (1 - b) ≤ 1 + b := by
   have hk0 : 0 < k := by linarith
   constructor
@@ -792,13 +941,13 @@ theorem pass_can_survive_iff {C b k : ℝ} (hC : 0 < C) (hk : 1 < k) :
     have h6 : C * (k * (1 - b)) ≤ C * (1 + b) := by linarith
     exact le_of_mul_le_mul_left h6 hC
   · intro h
-    have hb : 0 < b := by
+    have hb : 0 ≤ b := by
       by_contra! hb
-      nlinarith [mul_nonneg (neg_nonneg.mpr hb) hk0.le]
+      nlinarith [mul_nonneg (sub_nonneg.mpr hk) (neg_nonneg.mpr hb.le)]
     have hu : 0 < C * (1 + b) := mul_pos hC (by linarith)
     have e : k * (C * (1 + b) / k) = C * (1 + b) := by field_simp
     have hlu : C * (1 - b) ≤ C * (1 + b) := by nlinarith
-    refine ⟨C * (1 + b) / k, div_pos hu hk0, ⟨?_, div_le_self hu.le hk.le⟩, ?_⟩
+    refine ⟨C * (1 + b) / k, div_pos hu hk0, ⟨?_, div_le_self hu.le hk⟩, ?_⟩
     · rw [le_div_iff₀ hk0]
       have := mul_le_mul_of_nonneg_left h hC.le
       linarith
@@ -887,7 +1036,7 @@ theorem inflation_table {C b k : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hb1 : b < 1)
   have hl : 0 < C * (1 - b) := mul_pos hC (by linarith)
   have hlu : C * (1 - b) ≤ C * (1 + b) := by nlinarith
   refine ⟨below_below_possible hl hk, ?_, overshoot_possible_iff hC hk, ?_,
-    pass_can_survive_iff hC hk, ?_, ?_, ?_, above_above_possible C b hk⟩
+    pass_can_survive_iff hC hk.le, ?_, ?_, ?_, above_above_possible C b hk⟩
   · obtain ⟨G, hG, h1, h2, h3⟩ := manufactured_pass_possible hC hb0 hb1 hk
     exact ⟨G, hG, h1, h2, h3⟩
   · rintro ⟨G, hG, hin, h⟩
@@ -899,6 +1048,22 @@ theorem inflation_table {C b k : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hb1 : b < 1)
     linarith
   · rintro ⟨G, hG, habove, hin⟩
     exact not_inBand_of_above_band hG hk habove hin
+
+/-- Non-vacuity of the table: `C = 1`, `b = 2/5`, `k = 3/2`, every hypothesis discharged.
+(Here `k(1−b) = 9/10 ≤ 7/5 = 1+b`: a pass can survive and overshoot is impossible.) -/
+example :
+    (∃ G : ℝ, 0 < G ∧ G < 1 * (1 - 2 / 5) ∧ 3 / 2 * G < 1 * (1 - 2 / 5)) ∧
+    (∃ G : ℝ, 0 < G ∧ G < 1 * (1 - 2 / 5) ∧ InBand 1 (2 / 5) (3 / 2 * G)) ∧
+    ((∃ G : ℝ, 0 < G ∧ G < 1 * (1 - 2 / 5) ∧ 1 * (1 + 2 / 5) < 3 / 2 * G) ↔
+      1 + 2 / 5 < (3 / 2 : ℝ) * (1 - 2 / 5)) ∧
+    (¬ ∃ G : ℝ, 0 < G ∧ InBand 1 (2 / 5) G ∧ 3 / 2 * G < 1 * (1 - 2 / 5)) ∧
+    ((∃ G : ℝ, 0 < G ∧ InBand 1 (2 / 5) G ∧ InBand 1 (2 / 5) (3 / 2 * G)) ↔
+      (3 / 2 : ℝ) * (1 - 2 / 5) ≤ 1 + 2 / 5) ∧
+    (∃ G : ℝ, 0 < G ∧ InBand 1 (2 / 5) G ∧ 1 * (1 + 2 / 5) < 3 / 2 * G) ∧
+    (¬ ∃ G : ℝ, 0 < G ∧ 1 * (1 + 2 / 5) < G ∧ 3 / 2 * G < 1 * (1 - 2 / 5)) ∧
+    (¬ ∃ G : ℝ, 0 < G ∧ 1 * (1 + 2 / 5) < G ∧ InBand 1 (2 / 5) (3 / 2 * G)) ∧
+    (∃ G : ℝ, 0 < G ∧ 1 * (1 + 2 / 5) < G ∧ 1 * (1 + 2 / 5) < 3 / 2 * G) :=
+  inflation_table one_pos (by norm_num) (by norm_num) (by norm_num)
 
 /-! ### The same statements for the two poolers of an actual field -/
 
@@ -1075,15 +1240,29 @@ example :
 
 /-! ### In terms of the dispersion `σ`, with `k = exp(σ²/2)` -/
 
+/-- At a fixed geometric centre `G > 0` the arithmetic value `exp(σ²/2)·G` is strictly
+increasing in the dispersion `σ ≥ 0`: the note's "the arithmetic collapse inflates with
+`sigma` **at fixed geometric centre**". -/
+theorem arith_value_strictMonoOn {G : ℝ} (hG : 0 < G) :
+    StrictMonoOn (fun σ : ℝ => Real.exp (σ ^ 2 / 2) * G) (Set.Ici 0) := by
+  intro a ha b hb hab
+  have h : Real.exp (a ^ 2 / 2) < Real.exp (b ^ 2 / 2) := exp_half_sq_strictMonoOn ha hb hab
+  exact mul_lt_mul_of_pos_right h hG
+
+/-- Non-vacuity: `G = 3`, dispersions `1 < 2`. -/
+example : Real.exp ((1 : ℝ) ^ 2 / 2) * 3 < Real.exp ((2 : ℝ) ^ 2 / 2) * 3 :=
+  arith_value_strictMonoOn (by norm_num) (show (1 : ℝ) ∈ Set.Ici 0 by norm_num)
+    (show (2 : ℝ) ∈ Set.Ici 0 by norm_num) (by norm_num)
+
 /-- A geometric centre above the band is failed by the arithmetic value at every dispersion. -/
 theorem arith_not_inBand_of_geo_above {C b G : ℝ} (σ : ℝ) (hG : 0 < G)
     (h : C * (1 + b) < G) : ¬ InBand C b (Real.exp (σ ^ 2 / 2) * G) :=
   fun hA => absurd hA.2
     (not_le.mpr (h.trans_le (le_mul_of_one_le_left hG.le (one_le_exp_half_sq σ))))
 
-/-- **Dispersion threshold for a destroyed pass.** If the geometric centre `G > 0` is inside
-the band and `σ ≥ 0`, the arithmetic value `exp(σ²/2)·G` still passes if and only if
-`σ ≤ √(2 ln (C(1+b)/G))`; beyond that dispersion the pass is destroyed. -/
+/-- **T9 (ii)+(iii): dispersion threshold for a destroyed pass.** If the geometric centre
+`G > 0` is inside the band and `σ ≥ 0`, the arithmetic value `exp(σ²/2)·G` still passes if and
+only if `σ ≤ √(2 ln (C(1+b)/G))`; beyond that dispersion the pass is destroyed. -/
 theorem arith_inBand_iff_of_geo_inBand {C b G σ : ℝ} (hG : 0 < G) (hGin : InBand C b G)
     (hσ : 0 ≤ σ) :
     InBand C b (Real.exp (σ ^ 2 / 2) * G) ↔
@@ -1096,6 +1275,13 @@ theorem arith_inBand_iff_of_geo_inBand {C b G σ : ℝ} (hG : 0 < G) (hGin : InB
   · intro h
     exact ⟨hGin.1.trans (le_mul_of_one_le_left hG.le (one_le_exp_half_sq σ)), h⟩
 
+/-- Non-vacuity: `C = 1`, `b = 2/5`, centre `G = 1` (inside the band), `σ = 1`, every
+hypothesis discharged. -/
+example :
+    InBand 1 (2 / 5) (Real.exp ((1 : ℝ) ^ 2 / 2) * 1) ↔
+      (1 : ℝ) ≤ Real.sqrt (2 * Real.log (1 * (1 + 2 / 5) / 1)) :=
+  arith_inBand_iff_of_geo_inBand one_pos (by unfold InBand; norm_num) zero_le_one
+
 /-- Inside the band, more dispersion never helps: if the geometric centre `G > 0` is inside
 the band and the arithmetic value passes at dispersion `σ₂`, it passes at every smaller
 dispersion `0 ≤ σ₁ ≤ σ₂`.  (So an intervention that raises the dispersion at a fixed in-band
@@ -1107,9 +1293,9 @@ theorem arith_inBand_of_le_of_geo_inBand {C b G σ₁ σ₂ : ℝ} (hG : 0 < G)
   (arith_inBand_iff_of_geo_inBand hG hGin h1).mpr
     (h12.trans ((arith_inBand_iff_of_geo_inBand hG hGin (h1.trans h12)).mp h))
 
-/-- **Dispersion window for a manufactured pass.** If the geometric centre `G > 0` is at or
-below the lower edge of the band (`0 < C`, `0 ≤ b`) and `σ ≥ 0`, the arithmetic value
-`exp(σ²/2)·G` passes if and only if
+/-- **T9 (ii)+(iii): dispersion window for a manufactured pass.** If the geometric centre
+`G > 0` is at or below the lower edge of the band (`0 < C`, `0 ≤ b`) and `σ ≥ 0`, the
+arithmetic value `exp(σ²/2)·G` passes if and only if
 `√(2 ln (C(1−b)/G)) ≤ σ ≤ √(2 ln (C(1+b)/G))`:
 more dispersion first manufactures the pass and then carries it out of the top. -/
 theorem arith_inBand_iff_of_geo_le {C b G σ : ℝ} (hC : 0 < C) (hb : 0 ≤ b) (hG : 0 < G)
@@ -1129,23 +1315,169 @@ theorem arith_inBand_iff_of_geo_le {C b G σ : ℝ} (hC : 0 < C) (hb : 0 ≤ b) 
   rw [hlo, hhi]
   rfl
 
-/-- **The decisive dispersion `√(2 ln (1+b))`.** A perfectly centred field (geometric centre
-exactly `G = C`, with `0 < C`, `0 ≤ b`) still passes under the arithmetic value
-`exp(σ²/2)·C` if and only if `σ ≤ √(2 ln (1+b))`, the dispersion at which the inflation
-equals `1 + b`. -/
+/-- Non-vacuity: `C = 1`, `b = 2/5`, centre `G = 1/2` (below the band), `σ = 1`, every
+hypothesis discharged. -/
+example :
+    InBand 1 (2 / 5) (Real.exp ((1 : ℝ) ^ 2 / 2) * (1 / 2)) ↔
+      Real.sqrt (2 * Real.log (1 * (1 - 2 / 5) / (1 / 2))) ≤ 1 ∧
+        (1 : ℝ) ≤ Real.sqrt (2 * Real.log (1 * (1 + 2 / 5) / (1 / 2))) :=
+  arith_inBand_iff_of_geo_le one_pos (by norm_num) (by norm_num) (by norm_num) zero_le_one
+
+/-- **T9 (ii)+(iii): the decisive dispersion `√(2 ln (1+b))`.** A perfectly centred field
+(geometric centre exactly `G = C`, with `0 < C`, `0 ≤ b`) still passes under the arithmetic
+value `exp(σ²/2)·C` if and only if `σ ≤ √(2 ln (1+b))`, the dispersion at which the inflation
+equals `1 + b`.  (Pre-registered instance with its non-vacuity example:
+`centred_arith_inBand_pre_iff`.) -/
 theorem centred_arith_inBand_iff {C b σ : ℝ} (hC : 0 < C) (hb : 0 ≤ b) (hσ : 0 ≤ σ) :
     InBand C b (Real.exp (σ ^ 2 / 2) * C) ↔ σ ≤ Real.sqrt (2 * Real.log (1 + b)) := by
   have hin : InBand C b C := ⟨by nlinarith, by nlinarith⟩
   have h := arith_inBand_iff_of_geo_inBand hC hin hσ
   rwa [mul_div_cancel_left₀ _ hC.ne'] at h
 
+/-- **T9 (ii)+(iii): the dispersion beyond which no pass survives.** For a band with `0 < C`,
+`0 ≤ b < 1` and `σ ≥ 0`: some geometric centre `G > 0` inside the band still has its
+arithmetic value `exp(σ²/2)·G` inside the band if and only if
+`σ ≤ √(2 ln ((1+b)/(1−b)))`, the dispersion at which the inflation equals the ratio of the
+band edges.  (Pre-registered instance with its non-vacuity example:
+`pass_can_survive_sigma_pre_iff`.) -/
+theorem pass_can_survive_sigma_iff {C b σ : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hb1 : b < 1)
+    (hσ : 0 ≤ σ) :
+    (∃ G : ℝ, 0 < G ∧ InBand C b G ∧ InBand C b (Real.exp (σ ^ 2 / 2) * G)) ↔
+      σ ≤ Real.sqrt (2 * Real.log ((1 + b) / (1 - b))) := by
+  have h1b : 0 < 1 - b := by linarith
+  have hr : 1 ≤ (1 + b) / (1 - b) := by
+    rw [one_le_div h1b]
+    linarith
+  rw [pass_can_survive_iff hC (one_le_exp_half_sq σ), ← exp_half_sq_le_iff hσ hr,
+    le_div_iff₀ h1b]
+
+/-- Beyond the dispersion `√(2 ln ((1+b)/(1−b)))` the arithmetic value fails every geometric
+centre that passes: for `0 < C`, `0 ≤ b < 1`, a centre `G` inside the band is carried above
+the band.  (Pre-registered instance with its non-vacuity example:
+`every_pass_destroyed_sigma_pre`.) -/
+theorem every_pass_destroyed_sigma {C b G σ : ℝ} (hC : 0 < C) (hb0 : 0 ≤ b) (hb1 : b < 1)
+    (hσ : Real.sqrt (2 * Real.log ((1 + b) / (1 - b))) < σ) (hG : InBand C b G) :
+    C * (1 + b) < Real.exp (σ ^ 2 / 2) * G := by
+  have h1b : 0 < 1 - b := by linarith
+  have hr : 1 ≤ (1 + b) / (1 - b) := by
+    rw [one_le_div h1b]
+    linarith
+  have hσ0 : 0 ≤ σ := (Real.sqrt_nonneg _).trans hσ.le
+  have hk : (1 + b) / (1 - b) < Real.exp (σ ^ 2 / 2) := by
+    rw [← not_le, exp_half_sq_le_iff hσ0 hr, not_le]
+    exact hσ
+  exact every_pass_destroyed hC (lt_of_le_of_lt hr hk) ((div_lt_iff₀ h1b).mp hk) hG
+
+/-! ### The effective dispersion of a field
+
+The form `A = exp(σ²/2)·G` is not an extra assumption: every positive field satisfies it with
+exactly one `σ ≥ 0`, its *effective dispersion* `√(2 ln (A/G))`.  So the `σ`-statements above
+apply to the two poolers of any positive field.  What the log-normal identity adds (and what
+is not proved in this file) is that for a log-normal distribution this `σ` is the standard
+deviation of the logs. -/
+
+section EffectiveDispersion
+
+variable {ι : Type*} [Fintype ι]
+
+/-- The **effective dispersion** `σ_eff = √(2 ln (A/G))` of a field: the dispersion at which
+the inflation `exp(σ²/2)` equals the field's own inflation factor `A/G`.  It is meaningful for
+a positive field over a nonempty index type, where `A/G ≥ 1` (`one_le_inflation`).  It is
+defined from the two poolers; it is not defined as, and in general need not equal, the sample
+standard deviation of the logs. -/
+def effDispersion (x : ι → ℝ) : ℝ :=
+  Real.sqrt (2 * Real.log (inflation x))
+
+/-- At the effective dispersion the inflation `exp(σ²/2)` is the field's inflation factor. -/
+theorem exp_half_sq_effDispersion [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
+    Real.exp (effDispersion x ^ 2 / 2) = inflation x :=
+  (exp_half_sq_eq_iff (Real.sqrt_nonneg _) (one_le_inflation hx)).mpr rfl
+
+/-- **T9 (i)–(iii) joined: every positive field has the form `A = exp(σ²/2)·G`.**  For a
+positive field over a nonempty finite index type, the arithmetic pooler is the geometric
+pooler times `exp(σ²/2)`, with `σ` the effective dispersion of the field.  No distributional
+assumption is involved. -/
+theorem arithPool_eq_exp_mul_geoPool [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
+    arithPool x = Real.exp (effDispersion x ^ 2 / 2) * geoPool x := by
+  rw [exp_half_sq_effDispersion hx]
+  exact arithPool_eq_inflation_mul_geoPool x
+
+/-- The effective dispersion is the only `σ ≥ 0` with `A = exp(σ²/2)·G`. -/
+theorem effDispersion_unique [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) {σ : ℝ}
+    (hσ : 0 ≤ σ) (h : arithPool x = Real.exp (σ ^ 2 / 2) * geoPool x) :
+    σ = effDispersion x := by
+  have hk : Real.exp (σ ^ 2 / 2) = inflation x := by
+    rw [inflation, h, mul_div_cancel_right₀ _ (geoPool_pos x).ne']
+  exact (exp_half_sq_eq_iff hσ (one_le_inflation hx)).mp hk
+
+/-- The effective dispersion of a positive field vanishes exactly when the field is
+constant. -/
+theorem effDispersion_eq_zero_iff [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
+    effDispersion x = 0 ↔ ∀ i j, x i = x j := by
+  have h1 := one_le_inflation hx
+  constructor
+  · intro h0
+    have hk : Real.exp ((0 : ℝ) ^ 2 / 2) = inflation x :=
+      (exp_half_sq_eq_iff le_rfl h1).mpr h0.symm
+    have hk1 : inflation x = 1 := by
+      rw [← hk]
+      norm_num
+    by_contra! hne
+    exact ((one_lt_inflation_iff hx).mpr hne).ne' hk1
+  · intro hconst
+    have hk1 : inflation x = 1 := by
+      rw [inflation, geoPool_eq_arithPool_of_const hx hconst, div_self (arithPool_pos hx).ne']
+    rw [effDispersion, hk1, Real.log_one, mul_zero, Real.sqrt_zero]
+
+/-- The effective dispersion depends on the shape of the field only: rescaling a positive
+field by a constant `c > 0` does not change it. -/
+theorem effDispersion_const_mul [Nonempty ι] {c : ℝ} (hc : 0 < c) {x : ι → ℝ}
+    (hx : ∀ i, 0 < x i) : effDispersion (fun i => c * x i) = effDispersion x := by
+  rw [effDispersion, effDispersion, inflation_const_mul hc hx]
+
+/-- **Dispersion threshold for the two poolers of a field.** If the geometric pooler `G` of a
+positive field is inside the band, the arithmetic pooler is inside the band if and only if the
+effective dispersion of the field is at most `√(2 ln (C(1+b)/G))`. -/
+theorem arithPool_inBand_iff_of_geoPool_inBand [Nonempty ι] {x : ι → ℝ} (hx : ∀ i, 0 < x i)
+    {C b : ℝ} (hG : InBand C b (geoPool x)) :
+    InBand C b (arithPool x) ↔
+      effDispersion x ≤ Real.sqrt (2 * Real.log (C * (1 + b) / geoPool x)) := by
+  rw [arithPool_eq_exp_mul_geoPool hx]
+  exact arith_inBand_iff_of_geo_inBand (geoPool_pos x) hG (Real.sqrt_nonneg _)
+
+end EffectiveDispersion
+
+/-- Non-vacuity: the two-cell field `(1, 4)` (poolers `2` and `5/2`) in the form
+`A = exp(σ²/2)·G`, hypothesis discharged. -/
+example :
+    arithPool ![(1 : ℝ), 4] =
+      Real.exp (effDispersion ![(1 : ℝ), 4] ^ 2 / 2) * geoPool ![(1 : ℝ), 4] :=
+  arithPool_eq_exp_mul_geoPool (by intro i; fin_cases i <;> simp)
+
+/-- The effective dispersion of the field `(1, 4)` is `√(2 ln (5/4))` (its inflation factor
+is `(5/2)/2 = 5/4`), and it is not zero since the field is not constant. -/
+example :
+    effDispersion ![(1 : ℝ), 4] = Real.sqrt (2 * Real.log (5 / 4)) ∧
+      effDispersion ![(1 : ℝ), 4] ≠ 0 := by
+  constructor
+  · have hg : geoPool ![(1 : ℝ), 4] = 2 := by
+      rw [geoPool_two (by norm_num) (by norm_num), show (1 : ℝ) * 4 = 2 ^ 2 by norm_num,
+        Real.sqrt_sq (by norm_num)]
+    rw [effDispersion, inflation, hg, arithPool_two]
+    norm_num
+  · intro h
+    exact absurd ((effDispersion_eq_zero_iff (by intro i; fin_cases i <;> simp)).mp h 0 1)
+      (by norm_num)
+
 /-! ### The pre-registered ±40% band -/
 
 /-- The half-width of the project's pass band: ±40%, `b = 2/5`. -/
 def bPre : ℝ := 2 / 5
 
+/-- The half-width `2/5` is positive. -/
 theorem bPre_pos : 0 < bPre := by norm_num [bPre]
 
+/-- The half-width `2/5` is below `1` (the band is narrower than ±100%). -/
 theorem bPre_lt_one : bPre < 1 := by norm_num [bPre]
 
 /-- The lower edge of the ±40% band is `0.6·C`. -/
@@ -1198,22 +1530,6 @@ theorem centred_arith_inBand_pre_iff {C σ : ℝ} (hC : 0 < C) (hσ : 0 ≤ σ) 
   have h := centred_arith_inBand_iff (b := bPre) hC bPre_pos.le hσ
   rwa [one_add_bPre] at h
 
-/-- For the ±40% band a geometric pass can survive the inflation `k > 1` if and only if
-`k ≤ 7/3` (the ratio `1.4 / 0.6` of the band edges). -/
-theorem pass_can_survive_pre_iff {C k : ℝ} (hC : 0 < C) (hk : 1 < k) :
-    (∃ G : ℝ, 0 < G ∧ InBand C bPre G ∧ InBand C bPre (k * G)) ↔ k ≤ 7 / 3 := by
-  rw [pass_can_survive_iff hC hk, one_sub_bPre, one_add_bPre]
-  constructor <;> intro h <;> linarith
-
-/-- For the ±40% band, overshoot (`G` below `0.6·C`, `A = k·G` above `1.4·C`) is possible if
-and only if `k > 7/3`. -/
-theorem overshoot_possible_pre_iff {C k : ℝ} (hC : 0 < C) (hk : 1 < k) :
-    (∃ G : ℝ, 0 < G ∧ G < C * (3 / 5) ∧ C * (7 / 5) < k * G) ↔ 7 / 3 < k := by
-  have h := overshoot_possible_iff (b := bPre) hC hk
-  rw [one_sub_bPre, one_add_bPre] at h
-  rw [h]
-  constructor <;> intro h' <;> linarith
-
 /-- Non-vacuity of the decisive-threshold reading: at `σ = 0.21` a perfectly centred field
 (`C = 1`) passes under the arithmetic value; at `σ = 1` it does not. -/
 example :
@@ -1228,5 +1544,133 @@ example :
   · intro h
     have h3 := (centred_arith_inBand_pre_iff one_pos zero_le_one).mp h
     linarith
+
+/-- **The decisive threshold for an actual field.** Grade a positive field over a nonempty
+finite index type against a reference value equal to its own geometric pooler (a perfectly
+centred field), with the ±40% band: the arithmetic pooler passes if and only if the effective
+dispersion `√(2 ln (A/G))` of the field is at most `√(2 ln 1.4)`. -/
+theorem centred_field_arithPool_inBand_pre_iff {ι : Type*} [Fintype ι] [Nonempty ι]
+    {x : ι → ℝ} (hx : ∀ i, 0 < x i) :
+    InBand (geoPool x) bPre (arithPool x) ↔
+      effDispersion x ≤ Real.sqrt (2 * Real.log (7 / 5)) := by
+  rw [arithPool_eq_exp_mul_geoPool hx]
+  exact centred_arith_inBand_pre_iff (geoPool_pos x) (Real.sqrt_nonneg _)
+
+/-- Non-vacuity: the field `(1, 4)` graded against its own geometric pooler `2` passes under
+the arithmetic pooler (`5/2 ≤ 1.4 · 2`), so its effective dispersion is at most
+`√(2 ln 1.4)`. -/
+example : effDispersion ![(1 : ℝ), 4] ≤ Real.sqrt (2 * Real.log (7 / 5)) := by
+  have hpos : ∀ i, 0 < ![(1 : ℝ), 4] i := by
+    intro i
+    fin_cases i <;> simp
+  have hg : geoPool ![(1 : ℝ), 4] = 2 := by
+    rw [geoPool_two (by norm_num) (by norm_num), show (1 : ℝ) * 4 = 2 ^ 2 by norm_num,
+      Real.sqrt_sq (by norm_num)]
+  refine (centred_field_arithPool_inBand_pre_iff hpos).mp ?_
+  rw [hg, arithPool_two, inBand_bPre_iff]
+  norm_num
+
+/-- For the ±40% band a geometric pass can survive the inflation `k ≥ 1` if and only if
+`k ≤ 7/3` (the ratio `1.4 / 0.6` of the band edges). -/
+theorem pass_can_survive_pre_iff {C k : ℝ} (hC : 0 < C) (hk : 1 ≤ k) :
+    (∃ G : ℝ, 0 < G ∧ InBand C bPre G ∧ InBand C bPre (k * G)) ↔ k ≤ 7 / 3 := by
+  rw [pass_can_survive_iff hC hk, one_sub_bPre, one_add_bPre]
+  constructor <;> intro h <;> linarith
+
+/-- Non-vacuity: for the band `[0.6, 1.4]` a pass can survive the inflation `k = 2`. -/
+example : ∃ G : ℝ, 0 < G ∧ InBand 1 bPre G ∧ InBand 1 bPre (2 * G) :=
+  (pass_can_survive_pre_iff one_pos (by norm_num)).mpr (by norm_num)
+
+/-- Non-vacuity: for the band `[0.6, 1.4]` no pass survives the inflation `k = 3`. -/
+example : ¬ ∃ G : ℝ, 0 < G ∧ InBand 1 bPre G ∧ InBand 1 bPre (3 * G) := fun h =>
+  absurd ((pass_can_survive_pre_iff one_pos (by norm_num)).mp h) (by norm_num)
+
+/-- For the ±40% band, overshoot (`G` below `0.6·C`, `A = k·G` above `1.4·C`) is possible if
+and only if `k > 7/3`. -/
+theorem overshoot_possible_pre_iff {C k : ℝ} (hC : 0 < C) (hk : 1 < k) :
+    (∃ G : ℝ, 0 < G ∧ G < C * (3 / 5) ∧ C * (7 / 5) < k * G) ↔ 7 / 3 < k := by
+  have h := overshoot_possible_iff (b := bPre) hC hk
+  rw [one_sub_bPre, one_add_bPre] at h
+  rw [h]
+  constructor <;> intro h' <;> linarith
+
+/-- Non-vacuity: for the band `[0.6, 1.4]` the inflation `k = 3` overshoots some centre. -/
+example : ∃ G : ℝ, 0 < G ∧ G < 1 * (3 / 5) ∧ 1 * (7 / 5) < 3 * G :=
+  (overshoot_possible_pre_iff one_pos (by norm_num)).mpr (by norm_num)
+
+/-! ### The second threshold of the ±40% band: `√(2 ln (7/3))`
+
+`7/3 = 1.4 / 0.6` is the ratio of the band edges.  Up to the dispersion `√(2 ln (7/3))`
+(between `1.301` and `1.302`) some geometric pass survives the arithmetic collapse; beyond it
+none does. -/
+
+/-- `0.8464 < ln (7/3)` (from the Taylor polynomial of `exp` of degree 7 with remainder). -/
+theorem log_seven_thirds_gt : (529 / 625 : ℝ) < Real.log (7 / 3) := by
+  rw [Real.lt_log_iff_exp_lt (by norm_num)]
+  have h := Real.exp_bound' (x := (529 / 625 : ℝ)) (by norm_num) (by norm_num)
+    (n := 8) (by norm_num)
+  refine lt_of_le_of_lt h ?_
+  norm_num [Finset.sum_range_succ, Nat.factorial]
+
+/-- `ln (7/3) < 0.8476` (from the Taylor polynomial of `exp` of degree 7). -/
+theorem log_seven_thirds_lt : Real.log (7 / 3) < (2119 / 2500 : ℝ) := by
+  rw [Real.log_lt_iff_lt_exp (by norm_num)]
+  have h := Real.sum_le_exp_of_nonneg (x := (2119 / 2500 : ℝ)) (by norm_num) 8
+  refine lt_of_lt_of_le ?_ h
+  norm_num [Finset.sum_range_succ, Nat.factorial]
+
+/-- `1.301 < √(2 ln (7/3))`. -/
+theorem sqrt_two_log_seven_thirds_gt : (1.301 : ℝ) < Real.sqrt (2 * Real.log (7 / 3)) := by
+  rw [Real.lt_sqrt (by norm_num)]
+  have := log_seven_thirds_gt
+  norm_num at this ⊢
+  linarith
+
+/-- `√(2 ln (7/3)) < 1.302`. -/
+theorem sqrt_two_log_seven_thirds_lt : Real.sqrt (2 * Real.log (7 / 3)) < (1.302 : ℝ) := by
+  rw [Real.sqrt_lt' (by norm_num)]
+  have := log_seven_thirds_lt
+  norm_num at this ⊢
+  linarith
+
+/-- **T9 (ii)+(iii), pre-registered instance of the second threshold.** For the ±40% band,
+a reference value `C > 0` and `σ ≥ 0`: some geometric centre `G > 0` inside the band still
+has its arithmetic value `exp(σ²/2)·G` inside the band if and only if `σ ≤ √(2 ln (7/3))`. -/
+theorem pass_can_survive_sigma_pre_iff {C σ : ℝ} (hC : 0 < C) (hσ : 0 ≤ σ) :
+    (∃ G : ℝ, 0 < G ∧ InBand C bPre G ∧ InBand C bPre (Real.exp (σ ^ 2 / 2) * G)) ↔
+      σ ≤ Real.sqrt (2 * Real.log (7 / 3)) := by
+  have h := pass_can_survive_sigma_iff hC bPre_pos.le bPre_lt_one hσ
+  rwa [one_sub_bPre, one_add_bPre, show ((7 : ℝ) / 5) / (3 / 5) = 7 / 3 by norm_num] at h
+
+/-- Non-vacuity of the second threshold: for the band `[0.6, 1.4]` some geometric pass
+survives at `σ = 1.3`, and none survives at `σ = 1.31`. -/
+example :
+    (∃ G : ℝ, 0 < G ∧ InBand 1 bPre G ∧ InBand 1 bPre (Real.exp ((1.3 : ℝ) ^ 2 / 2) * G)) ∧
+    ¬ ∃ G : ℝ, 0 < G ∧ InBand 1 bPre G ∧
+        InBand 1 bPre (Real.exp ((1.31 : ℝ) ^ 2 / 2) * G) := by
+  constructor
+  · exact (pass_can_survive_sigma_pre_iff one_pos (by norm_num)).mpr
+      ((show (1.3 : ℝ) < 1.301 by norm_num).trans sqrt_two_log_seven_thirds_gt).le
+  · intro h
+    have h1 := (pass_can_survive_sigma_pre_iff one_pos (by norm_num)).mp h
+    exact absurd (h1.trans_lt sqrt_two_log_seven_thirds_lt) (by norm_num)
+
+/-- For the ±40% band around a reference value `C > 0` and a dispersion beyond
+`√(2 ln (7/3))`, the arithmetic value `exp(σ²/2)·G` of every geometric centre `G` inside the
+band is above the band. -/
+theorem every_pass_destroyed_sigma_pre {C G σ : ℝ} (hC : 0 < C)
+    (hσ : Real.sqrt (2 * Real.log (7 / 3)) < σ) (hG : InBand C bPre G) :
+    C * (7 / 5) < Real.exp (σ ^ 2 / 2) * G := by
+  have hσ' : Real.sqrt (2 * Real.log ((1 + bPre) / (1 - bPre))) < σ := by
+    rwa [one_sub_bPre, one_add_bPre, show ((7 : ℝ) / 5) / (3 / 5) = 7 / 3 by norm_num]
+  have h := every_pass_destroyed_sigma hC bPre_pos.le bPre_lt_one hσ' hG
+  rwa [one_add_bPre] at h
+
+/-- Non-vacuity: at `σ = 1.31` the perfectly centred field (`G = C = 1`, inside `[0.6, 1.4]`)
+has its arithmetic value above `1.4`. -/
+example : (1 : ℝ) * (7 / 5) < Real.exp ((1.31 : ℝ) ^ 2 / 2) * 1 :=
+  every_pass_destroyed_sigma_pre one_pos
+    (sqrt_two_log_seven_thirds_lt.trans (by norm_num))
+    (inBand_bPre_iff.mpr ⟨by norm_num, by norm_num⟩)
 
 end EmuGates.Pooler
