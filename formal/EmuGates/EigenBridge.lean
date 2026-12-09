@@ -58,6 +58,15 @@ Main results. Throughout, `Fe`, `Fb` are positive semidefinite, `0 < τ`, and th
 * **EB9** `isGenEigenvalue_of_complex`, `isGenEigenvalue_reg_of_complex`: a complex eigenpair of
   a real symmetric / positive definite pencil has a real eigenvalue, which is a generalised
   eigenvalue in the real sense used here. So nothing is lost by taking `μ` and `v` real.
+* **EB10** `fisherErrLe_fisherForm_iff_forall_isGenEigenvalue_basis`: the headline for Jacobians
+  `Je`, `Jb : V →L[ℝ] W` on any real inner product space `V` with an orthonormal basis `b` (for
+  instance the free subspace), with the Fisher matrices `F i j = ⟪J (b i), J (b j)⟫`
+  (`fisherMatrix`); this is the form `FisherErrLe τ (fisherForm Je) (fisherForm Jb) t` used in
+  the other files of the project. `fisherErrLe_fisherForm_iff_fisherErr_le`: the same as a bound
+  on the number `E_F`; `fisherErr_fisherMatrix_basis_indep`: that number does not depend on the
+  orthonormal basis; `fisherErrLe_fisherForm_real_iff`: the formula for one parameter.
+* `symmetry_needed`: the hypothesis "symmetric" (part of `Matrix.PosSemidef`) cannot be dropped
+  from EB1; a nonnegative quadratic form is not enough.
 
 Two further descriptions of the generalised eigenvalues, for readers who know them in another
 form: they are the roots of `det (A − μ B) = 0` (`isGenEigenvalue_iff_det`), and, for invertible
@@ -536,8 +545,13 @@ So "`E_F ≤ t`" as stated in `Basic` through the Rayleigh quotient is the same 
 > (F_emu + I/τ², F_box + I/τ²).
 
 Every such `μ` is positive (`isGenEigenvalue_reg_pos`), so `Real.log μ` is a logarithm of a
-positive number. For an empty index type both sides hold vacuously.
-Changed vs target: nothing. -/
+positive number, and every quotient inside `FisherErrLe` is a quotient of positive numbers. For
+an empty index type both sides hold vacuously. The symmetry contained in `Matrix.PosSemidef`
+cannot be dropped (`symmetry_needed`).
+
+Changed vs target: nothing. The hypothesis `0 < τ` is the standing assumption on the range width
+(as in `EmuGates.Basic`; the pre-registered value is `τ = ln 1.5`); at `τ = 0` the expression
+`I/τ²` has no meaning. -/
 theorem fisherErrLe_iff_forall_isGenEigenvalue [DecidableEq n] {τ : ℝ} (hτ : 0 < τ)
     {Fe Fb : Matrix n n ℝ} (hFe : Fe.PosSemidef) (hFb : Fb.PosSemidef) (t : ℝ) :
     FisherErrLe τ (matForm Fe) (matForm Fb) t ↔
@@ -1259,5 +1273,294 @@ example : IsGenEigenvalue (diagonal ![(4 : ℝ), 1]) (diagonal ![(2 : ℝ), 1]) 
       fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two, diagonal_apply]
       ring)
   simpa using h.2
+
+/-! ## Coordinate-free form: Jacobians on any finite-dimensional parameter space
+
+`EmuGates.Basic` and the other files of this project state "`E_F ≤ t`" for Jacobians as
+`FisherErrLe τ (fisherForm Je) (fisherForm Jb) t`, where `Je`, `Jb` are continuous linear maps on
+a real inner product space `V` (the parameter space, or a subspace of it such as the free
+subspace). This section turns that predicate into the eigenvalue statement, in any orthonormal
+basis of `V`, with no hypothesis beyond `0 < τ`. -/
+
+section Gram
+
+variable {V W : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [NormedAddCommGroup W] [InnerProductSpace ℝ W]
+
+/-- The Fisher matrix `F = JᵀJ` of a Jacobian `J : V →L[ℝ] W` in an orthonormal basis `b` of the
+parameter space `V`: `F i j = ⟪J (b i), J (b j)⟫`, the inner product of the `i`-th and the `j`-th
+column of `J`. (`fisherMatrix_basisFun`: for `V = EuclideanSpace ℝ n` with its standard basis and
+`J` given by a matrix `M`, this is the matrix `MᵀM`.) -/
+def fisherMatrix (b : OrthonormalBasis n ℝ V) (J : V →L[ℝ] W) : Matrix n n ℝ :=
+  Matrix.of fun i j => inner ℝ (J (b i)) (J (b j))
+
+theorem fisherMatrix_apply (b : OrthonormalBasis n ℝ V) (J : V →L[ℝ] W) (i j : n) :
+    fisherMatrix b J i j = inner ℝ (J (b i)) (J (b j)) :=
+  rfl
+
+/-- In the coordinates `b.repr x` of an orthonormal basis `b`, the Fisher form `x ↦ ‖J x‖²` of
+`EmuGates.Basic` is the quadratic form of the Fisher matrix: `‖J x‖² = cᵀ F c` for the coordinate
+vector `c = b.repr x`. -/
+theorem fisherForm_eq_matForm_fisherMatrix (b : OrthonormalBasis n ℝ V) (J : V →L[ℝ] W)
+    (x : V) : fisherForm J x = matForm (fisherMatrix b J) (b.repr x) := by
+  have hJ : J x = ∑ i, (b.repr x).ofLp i • J (b i) := by
+    conv_lhs => rw [← b.sum_repr x]
+    simp [map_sum]
+  rw [fisherForm_apply, ← real_inner_self_eq_norm_sq, hJ, sum_inner]
+  simp only [inner_sum, real_inner_smul_left, real_inner_smul_right, matForm_apply, dotProduct,
+    Matrix.mulVec, fisherMatrix_apply, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
+  ring
+
+/-- A Fisher matrix `F = JᵀJ` is positive semidefinite (symmetric, with the nonnegative quadratic
+form `c ↦ ‖J x‖²`). -/
+theorem fisherMatrix_posSemidef (b : OrthonormalBasis n ℝ V) (J : V →L[ℝ] W) :
+    (fisherMatrix b J).PosSemidef := by
+  rw [posSemidef_iff_isSymm_and_matForm_nonneg]
+  refine ⟨Matrix.IsSymm.ext fun i j => real_inner_comm _ _, fun y => ?_⟩
+  have h := fisherForm_eq_matForm_fisherMatrix b J (b.repr.symm y)
+  rw [LinearIsometryEquiv.apply_symm_apply] at h
+  rw [← h, fisherForm_apply]
+  positivity
+
+/-- In the standard basis of `EuclideanSpace ℝ n`, the Fisher matrix of a Jacobian `J` that acts
+on coordinates as the matrix `M` is `MᵀM`: the pre-registered "the Fisher matrix is F = JᵀJ". -/
+theorem fisherMatrix_basisFun {m : Type*} [Fintype m] [DecidableEq n]
+    {J : EuclideanSpace ℝ n →L[ℝ] EuclideanSpace ℝ m} {M : Matrix m n ℝ}
+    (h : ∀ x, (J x).ofLp = M *ᵥ x.ofLp) :
+    fisherMatrix (EuclideanSpace.basisFun n ℝ) J = Mᵀ * M := by
+  ext i j
+  rw [fisherMatrix_apply, EuclideanSpace.basisFun_apply, EuclideanSpace.basisFun_apply,
+    EuclideanSpace.inner_eq_star_dotProduct, h, h]
+  simp [Matrix.mul_apply, dotProduct, mul_comm]
+
+/-- `FisherErrLe` for the Fisher forms of two Jacobians on `V` is `FisherErrLe` for the quadratic
+forms of their Fisher matrices in any orthonormal basis `b` of `V`. (A change of variables
+`x ↦ b.repr x`, which preserves norms; no hypothesis on `τ` is needed.) -/
+theorem fisherErrLe_fisherForm_iff_matForm (b : OrthonormalBasis n ℝ V) (τ : ℝ)
+    (Je Jb : V →L[ℝ] W) (t : ℝ) :
+    FisherErrLe τ (fisherForm Je) (fisherForm Jb) t ↔
+      FisherErrLe τ (matForm (fisherMatrix b Je)) (matForm (fisherMatrix b Jb)) t := by
+  have key : ∀ x : V, regForm τ (fisherForm Je) x / regForm τ (fisherForm Jb) x =
+      regForm τ (matForm (fisherMatrix b Je)) (b.repr x) /
+        regForm τ (matForm (fisherMatrix b Jb)) (b.repr x) := by
+    intro x
+    simp only [regForm, fisherForm_eq_matForm_fisherMatrix b, LinearIsometryEquiv.norm_map]
+  constructor
+  · intro h y hy
+    have hx : b.repr.symm y ≠ 0 := by simpa using hy
+    have h1 := h (b.repr.symm y) hx
+    rwa [key, LinearIsometryEquiv.apply_symm_apply] at h1
+  · intro h x hx
+    have hy : b.repr x ≠ 0 := by simpa using hx
+    have h1 := h (b.repr x) hy
+    rwa [← key] at h1
+
+/-- **EB10 (the bridge, coordinate-free).** Let `V` be a real inner product space with an
+orthonormal basis `b` (so `V` is finite-dimensional), `W` a real inner product space,
+`Je`, `Jb : V →L[ℝ] W` the emulator and box Jacobians, and `τ > 0`. Let `Fe`, `Fb` be their
+Fisher matrices in the basis `b` (`F i j = ⟪J (b i), J (b j)⟫`, that is `F = JᵀJ`). Then
+`FisherErrLe τ (fisherForm Je) (fisherForm Jb) t` holds if and only if every generalised
+eigenvalue `μ` of the pencil `(Fe + (1/τ²) • 1, Fb + (1/τ²) • 1)` satisfies `|½ ln μ| ≤ t`.
+
+No positivity hypothesis is left (Fisher matrices are positive semidefinite) and no coordinates
+are fixed: `V` may be `ℝ`, a Euclidean space, or a subspace of the parameter space such as the
+free subspace, and `b` is any orthonormal basis of it.
+
+Pre-registration: "J = Dr; the Fisher matrix is F = JᵀJ" and "Fisher error (reported): E_F(θ) =
+max |½ ln λ| over the generalised eigenvalues of (F_emu + I/τ², F_box + I/τ²)". -/
+theorem fisherErrLe_fisherForm_iff_forall_isGenEigenvalue_basis [DecidableEq n] {τ : ℝ}
+    (hτ : 0 < τ) (b : OrthonormalBasis n ℝ V) (Je Jb : V →L[ℝ] W) (t : ℝ) :
+    FisherErrLe τ (fisherForm Je) (fisherForm Jb) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (fisherMatrix b Je + (1 / τ ^ 2) • (1 : Matrix n n ℝ))
+          (fisherMatrix b Jb + (1 / τ ^ 2) • (1 : Matrix n n ℝ)) μ →
+        |1 / 2 * Real.log μ| ≤ t := by
+  rw [fisherErrLe_fisherForm_iff_matForm b]
+  exact fisherErrLe_iff_forall_isGenEigenvalue hτ (fisherMatrix_posSemidef b Je)
+    (fisherMatrix_posSemidef b Jb) t
+
+/-- **EB10, pre-registered instance** `τ = τPre = ln 1.5`: for Jacobians `Je`, `Jb : V →L[ℝ] W`
+and an orthonormal basis `b` of `V`, `FisherErrLe τPre (fisherForm Je) (fisherForm Jb) t` holds
+iff every generalised eigenvalue `μ` of the pencil of regularised Fisher matrices in the basis
+`b` satisfies `|½ ln μ| ≤ t`. Pre-registration: "the Fisher matrix is F = JᵀJ"; "Fisher error
+(reported): E_F(θ) = max |½ ln λ| over the generalised eigenvalues of
+(F_emu + I/τ², F_box + I/τ²)"; "Thresholds: σ_f = τ = ln 1.5". -/
+theorem fisherErrLe_fisherForm_iff_forall_isGenEigenvalue_basis_pre [DecidableEq n]
+    (b : OrthonormalBasis n ℝ V) (Je Jb : V →L[ℝ] W) (t : ℝ) :
+    FisherErrLe τPre (fisherForm Je) (fisherForm Jb) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue (fisherMatrix b Je + (1 / τPre ^ 2) • (1 : Matrix n n ℝ))
+          (fisherMatrix b Jb + (1 / τPre ^ 2) • (1 : Matrix n n ℝ)) μ →
+        |1 / 2 * Real.log μ| ≤ t :=
+  fisherErrLe_fisherForm_iff_forall_isGenEigenvalue_basis τPre_pos b Je Jb t
+
+/-- **EB10, as a statement about the number `E_F`.** With `V`, `b`, `Je`, `Jb`, `τ` as in EB10
+and a nonempty index type (that is, `V ≠ 0`): `FisherErrLe τ (fisherForm Je) (fisherForm Jb) t`
+holds iff `fisherErr τ Fe Fb ≤ t`, where `Fe`, `Fb` are the Fisher matrices in the basis `b` and
+`fisherErr τ Fe Fb` is the pre-registered "max |½ ln λ| over the generalised eigenvalues of
+(F_emu + I/τ², F_box + I/τ²)" (a maximum over a nonempty set, by EB4). -/
+theorem fisherErrLe_fisherForm_iff_fisherErr_le [Nonempty n] [DecidableEq n] {τ : ℝ}
+    (hτ : 0 < τ) (b : OrthonormalBasis n ℝ V) (Je Jb : V →L[ℝ] W) (t : ℝ) :
+    FisherErrLe τ (fisherForm Je) (fisherForm Jb) t ↔
+      fisherErr τ (fisherMatrix b Je) (fisherMatrix b Jb) ≤ t := by
+  rw [fisherErrLe_fisherForm_iff_matForm b]
+  exact fisherErrLe_iff_fisherErr_le hτ (fisherMatrix_posSemidef b Je)
+    (fisherMatrix_posSemidef b Jb) t
+
+/-- **EB10, the reported `E_F` does not depend on the orthonormal basis.** For two orthonormal
+bases `b`, `b'` of the parameter space `V` (indexed by nonempty finite types, possibly different
+ones) and `τ > 0`, the number "max |½ ln λ| over the generalised eigenvalues of
+(F_emu + I/τ², F_box + I/τ²)" is the same whether the Fisher matrices of `Je`, `Jb` are written
+in `b` or in `b'`. (The pre-registration says of the structural rule "It is rotation-invariant";
+this is the same property for the reported `E_F`.) -/
+theorem fisherErr_fisherMatrix_basis_indep {n' : Type*} [Fintype n'] [Nonempty n] [Nonempty n']
+    [DecidableEq n] [DecidableEq n'] {τ : ℝ} (hτ : 0 < τ) (b : OrthonormalBasis n ℝ V)
+    (b' : OrthonormalBasis n' ℝ V) (Je Jb : V →L[ℝ] W) :
+    fisherErr τ (fisherMatrix b Je) (fisherMatrix b Jb) =
+      fisherErr τ (fisherMatrix b' Je) (fisherMatrix b' Jb) := by
+  have h : ∀ t : ℝ, fisherErr τ (fisherMatrix b Je) (fisherMatrix b Jb) ≤ t ↔
+      fisherErr τ (fisherMatrix b' Je) (fisherMatrix b' Jb) ≤ t := fun t =>
+    (fisherErrLe_fisherForm_iff_fisherErr_le hτ b Je Jb t).symm.trans
+      (fisherErrLe_fisherForm_iff_fisherErr_le hτ b' Je Jb t)
+  exact le_antisymm ((h _).mpr le_rfl) ((h _).mp le_rfl)
+
+/-- Non-vacuity of EB10 on a subspace: for any subspace `S` of a 3-parameter space (for instance
+the free subspace, spanned by the coordinates not at a bound), any orthonormal basis of `S` (here
+Mathlib's `stdOrthonormalBasis`), and arbitrary Jacobians `Je`, `Jb` with 4 residuals, restricted
+to `S`, at the pre-registered `τ`. No hypothesis remains. -/
+example (S : Submodule ℝ (EuclideanSpace ℝ (Fin 3)))
+    (Je Jb : EuclideanSpace ℝ (Fin 3) →L[ℝ] EuclideanSpace ℝ (Fin 4)) (t : ℝ) :
+    FisherErrLe τPre (fisherForm (Je.comp S.subtypeL)) (fisherForm (Jb.comp S.subtypeL)) t ↔
+      ∀ μ : ℝ, IsGenEigenvalue
+          (fisherMatrix (stdOrthonormalBasis ℝ S) (Je.comp S.subtypeL) +
+            (1 / τPre ^ 2) • (1 : Matrix (Fin (Module.finrank ℝ S)) (Fin (Module.finrank ℝ S)) ℝ))
+          (fisherMatrix (stdOrthonormalBasis ℝ S) (Jb.comp S.subtypeL) +
+            (1 / τPre ^ 2) • (1 : Matrix (Fin (Module.finrank ℝ S)) (Fin (Module.finrank ℝ S)) ℝ))
+          μ →
+        |1 / 2 * Real.log μ| ≤ t :=
+  fisherErrLe_fisherForm_iff_forall_isGenEigenvalue_basis_pre _ _ _ t
+
+/-- The Fisher matrix of a Jacobian of one parameter, `J : ℝ →L[ℝ] W`, is the 1×1 matrix with
+entry `‖J 1‖²`. -/
+theorem fisherMatrix_singleton (J : ℝ →L[ℝ] W) :
+    fisherMatrix (OrthonormalBasis.singleton (Fin 1) ℝ) J = diagonal fun _ => ‖J 1‖ ^ 2 := by
+  ext i j
+  rw [fisherMatrix_apply, OrthonormalBasis.singleton_apply, OrthonormalBasis.singleton_apply,
+    real_inner_self_eq_norm_sq, Subsingleton.elim i j, diagonal_apply_eq]
+
+/-- **EB10 for one parameter.** For Jacobians `Je`, `Jb : ℝ →L[ℝ] W` of a single parameter and
+`τ > 0`, the regularised pencil has the single generalised eigenvalue
+`(‖Je 1‖² + 1/τ²) / (‖Jb 1‖² + 1/τ²)`, so `FisherErrLe τ (fisherForm Je) (fisherForm Jb) t` holds
+iff `|½ ln ((‖Je 1‖² + 1/τ²) / (‖Jb 1‖² + 1/τ²))| ≤ t`: the pre-registered "E_F(θ) =
+max |½ ln λ| over the generalised eigenvalues of (F_emu + I/τ², F_box + I/τ²)" with one
+eigenvalue. -/
+theorem fisherErrLe_fisherForm_real_iff {τ : ℝ} (hτ : 0 < τ) (Je Jb : ℝ →L[ℝ] W) (t : ℝ) :
+    FisherErrLe τ (fisherForm Je) (fisherForm Jb) t ↔
+      |1 / 2 * Real.log ((‖Je 1‖ ^ 2 + 1 / τ ^ 2) / (‖Jb 1‖ ^ 2 + 1 / τ ^ 2))| ≤ t := by
+  rw [fisherErrLe_fisherForm_iff_matForm (OrthonormalBasis.singleton (Fin 1) ℝ),
+    fisherMatrix_singleton, fisherMatrix_singleton,
+    fisherErrLe_diagonal_iff hτ (fun _ => by positivity) (fun _ => by positivity)]
+  exact ⟨fun h => h 0, fun h _ => h⟩
+
+/-- Non-vacuity of EB10 for one parameter, with numbers: emulator slope `2`, box slope `1`,
+`τ = 1`. The generalised eigenvalue is `(4 + 1) / (1 + 1) = 5/2`, so `E_F ≤ t` iff
+`½ ln (5/2) ≤ t`. -/
+example (t : ℝ) :
+    FisherErrLe 1 (fisherForm ((2 : ℝ) • ContinuousLinearMap.id ℝ ℝ))
+        (fisherForm (ContinuousLinearMap.id ℝ ℝ)) t ↔ 1 / 2 * Real.log (5 / 2) ≤ t := by
+  have hlog : 0 < Real.log (5 / 2) := Real.log_pos (by norm_num)
+  rw [fisherErrLe_fisherForm_real_iff one_pos]
+  have h : ((‖((2 : ℝ) • ContinuousLinearMap.id ℝ ℝ) 1‖ ^ 2 + 1 / (1 : ℝ) ^ 2) /
+      (‖(ContinuousLinearMap.id ℝ ℝ) 1‖ ^ 2 + 1 / (1 : ℝ) ^ 2)) = 5 / 2 := by
+    simp
+    norm_num
+  rw [h, abs_of_pos (by positivity)]
+
+end Gram
+
+/-! ## The symmetry hypothesis cannot be dropped
+
+`Matrix.PosSemidef` includes symmetry. A matrix with a nonnegative quadratic form that is not
+symmetric is not a Fisher matrix, and for such a matrix the bridge EB1 fails: the quadratic form
+only sees the symmetric part, the eigen-equation sees all of the matrix. -/
+
+/-- The matrix `[[3, 1], [−1, 3]]`: not symmetric; its quadratic form is `3 ‖x‖²`
+(`matForm_exSkew`), the quadratic form of `3 • 1`. -/
+def exSkew : Matrix (Fin 2) (Fin 2) ℝ := !![3, 1; -1, 3]
+
+theorem matForm_exSkew (x : EuclideanSpace ℝ (Fin 2)) : matForm exSkew x = 3 * ‖x‖ ^ 2 := by
+  rw [← ofLp_dotProduct_self]
+  simp [matForm, exSkew, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
+  ring
+
+theorem matForm_one [DecidableEq n] (x : EuclideanSpace ℝ n) :
+    matForm (1 : Matrix n n ℝ) x = ‖x‖ ^ 2 := by
+  rw [matForm_apply, Matrix.one_mulVec, ofLp_dotProduct_self]
+
+/-- The pencil `(exSkew + 1, 1 + 1)` (regularisation at `τ = 1`) has no generalised eigenvalue:
+its eigenvalues `2 ± i/2` are not real. -/
+theorem not_isGenEigenvalue_exSkew (μ : ℝ) :
+    ¬ IsGenEigenvalue (exSkew + (1 / (1 : ℝ) ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+      ((1 : Matrix (Fin 2) (Fin 2) ℝ) + (1 / (1 : ℝ) ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ := by
+  rintro ⟨v, hv, h⟩
+  have h0 := congrFun h 0
+  have h1 := congrFun h 1
+  simp [exSkew, Matrix.mulVec, dotProduct, Fin.sum_univ_two, Matrix.add_apply,
+    Matrix.one_apply] at h0 h1
+  have hsq : v 0 ^ 2 + v 1 ^ 2 = 0 := by linear_combination (v 1) * h0 - (v 0) * h1
+  apply hv
+  funext i
+  fin_cases i
+  · show v 0 = 0
+    nlinarith [sq_nonneg (v 0), sq_nonneg (v 1)]
+  · show v 1 = 0
+    nlinarith [sq_nonneg (v 0), sq_nonneg (v 1)]
+
+/-- For the non-symmetric `exSkew` against the identity at `τ = 1`, every regularised Rayleigh
+quotient equals `(3 + 1) / (1 + 1) = 2`, so `FisherErrLe` holds iff `½ ln 2 ≤ t`. -/
+theorem fisherErrLe_exSkew_iff (t : ℝ) :
+    FisherErrLe 1 (matForm exSkew) (matForm (1 : Matrix (Fin 2) (Fin 2) ℝ)) t ↔
+      1 / 2 * Real.log 2 ≤ t := by
+  have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hR : ∀ x : EuclideanSpace ℝ (Fin 2), x ≠ 0 →
+      regForm 1 (matForm exSkew) x / regForm 1 (matForm (1 : Matrix (Fin 2) (Fin 2) ℝ)) x
+        = 2 := by
+    intro x hx
+    have hn : 0 < ‖x‖ ^ 2 := by positivity
+    simp only [regForm, matForm_exSkew, matForm_one]
+    field_simp
+    norm_num
+  constructor
+  · intro h
+    obtain ⟨x, hx⟩ := exists_ne (0 : EuclideanSpace ℝ (Fin 2))
+    have h1 := h x hx
+    rwa [hR x hx, abs_of_pos (by positivity)] at h1
+  · intro h x hx
+    rw [hR x hx, abs_of_pos (by positivity)]
+    exact h
+
+/-- **Symmetry is needed in EB1.** The matrix `exSkew = [[3, 1], [−1, 3]]` has a nonnegative
+quadratic form but is not symmetric, the identity is positive semidefinite, and the statement of
+EB1 fails for the pair `(exSkew, 1)` at `τ = 1`, `t = 0`: the regularised pencil has no
+(real) generalised eigenvalue, so the eigenvalue side holds for every `t`, whereas
+`FisherErrLe` fails at `t = 0` (it holds exactly when `½ ln 2 ≤ t`). So the hypothesis
+"real symmetric positive-semidefinite" of the claim cannot be weakened to a nonnegative quadratic
+form. -/
+theorem symmetry_needed :
+    (∀ x : EuclideanSpace ℝ (Fin 2), 0 ≤ matForm exSkew x) ∧ ¬ exSkew.IsSymm ∧
+    (1 : Matrix (Fin 2) (Fin 2) ℝ).PosSemidef ∧
+    ¬ (FisherErrLe 1 (matForm exSkew) (matForm (1 : Matrix (Fin 2) (Fin 2) ℝ)) 0 ↔
+      ∀ μ : ℝ, IsGenEigenvalue (exSkew + (1 / (1 : ℝ) ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ))
+        ((1 : Matrix (Fin 2) (Fin 2) ℝ) + (1 / (1 : ℝ) ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℝ)) μ →
+          |1 / 2 * Real.log μ| ≤ 0) := by
+  refine ⟨fun x => ?_, fun hs => ?_, PosSemidef.one, fun hiff => ?_⟩
+  · rw [matForm_exSkew]
+    positivity
+  · have h := congrFun (congrFun hs 0) 1
+    simp [exSkew] at h
+    norm_num at h
+  · have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
+    have h := (fisherErrLe_exSkew_iff 0).mp
+      (hiff.mpr fun μ hμ => absurd hμ (not_isGenEigenvalue_exSkew μ))
+    linarith
 
 end EmuGates.EigenBridge
