@@ -28,21 +28,27 @@ A symmetric matrix `F` is represented by its quadratic form `q x = xᵀFx`, and 
   LOST against itself (a perfect emulator is never flagged). Neither hypothesis can be
   dropped: `invented_self_of_neg`, `invented_self_of_one_lt`.
 * **T4(b)** `rotation_invariant`: for a linear isometry equivalence `Q` (a rotation) the
-  verdict for `(qe ∘ Q, qb ∘ Q)` equals the verdict for `(qe, qb)`. Fisher-form and matrix
-  readings: `fisher_rotation_invariant`, `matForm_rotation_invariant`. For a linear isometry
-  that is not onto (restriction to a subspace) only one direction holds:
-  `invented_of_invented_comp`, `subspace_can_hide_invented`.
+  verdict for `(qe ∘ Q, qb ∘ Q)` equals the verdict for `(qe, qb)`; `linearIsometry_invariant`:
+  the same for every linear isometry of a finite-dimensional space to itself (which is
+  automatically onto). Fisher-form and matrix readings: `fisher_rotation_invariant`,
+  `matForm_rotation_invariant`. For a linear isometry that is not onto (restriction to a
+  subspace) only one direction holds: `invented_of_invented_comp`,
+  `subspace_can_hide_invented`.
 * **T4(c)** `exact_null_le`, `invented_of_exact_null`: on a unit direction `e` with
   `qb e = 0`, not INVENTED implies `qe e ≤ 1/τ²`, and `qe e > 1/τ²` implies INVENTED. In `σ`
   form: `exact_null_sigma_ge`, `invented_of_exact_null_sigma_lt`. Restricted to the null line
-  the rule is exactly `σ_emu(e) < τ`: `fisher_null_line_invented_iff_sigma`.
+  the rule is exactly `σ_emu(e) ≥ τ`: `null_one_dim_not_flagged_iff_sigma`,
+  `fisher_null_line_not_flagged_iff_sigma`.
 * **T4(d)** `not_flagged_of_sandwich` (`c·qb ≤ qe ≤ qb/c` pointwise implies not flagged);
   `ratio_bounds_of_not_flagged`, `ratio_bounds_one_dim` (not flagged implies
   `c − c/(τ²·F_box) ≤ F_emu/F_box ≤ 1/c + 1/(τ²·F_box)`); the limits `tendsto_ratio_lower`,
   `tendsto_ratio_upper`; the `σ` reading `sigma_ratio_bounds_one_dim`, `tendsto_sigma_lower`,
-  `tendsto_sigma_upper`; the summary `tight_regime`, `tight_regime_pre`. The interval
-  `[0.8, 1.25]` is the LIMIT of the pass region as `F_box → ∞`; at every finite `F_box` the
-  pass region is strictly wider (`sigma_ratio_lt_at_boundary`).
+  `tendsto_sigma_upper`; the summaries `tight_regime`, `tight_regime_pre` (one dimension) and
+  `tight_regime_directional` (any dimension, one threshold for all directions). The interval
+  `[0.8, 1.25]` is the LIMIT of the pass region as `F_box → ∞`. At every finite `F_box > 0`
+  the pass region is strictly wider: some passing emulator has `σ_emu/σ_box < 0.8`
+  (`sigma_ratio_lt_at_boundary_pre`), and when `τ²·F_box > 1` another has
+  `σ_emu/σ_box > 1.25` (`sigma_ratio_gt_at_boundary_pre`).
 * **T4(e)** `not_flagged_of_reg_ratio`, `not_flagged_of_ratioLe`, `not_flagged_of_fisherErrLe`:
   for `c ≥ 1/2`, `E_F ≤ ½·ln(1/c)` implies neither INVENTED nor LOST (the reported statistic
   is conservative). The threshold `1/2` is sharp (`ratioLe_and_invented_of_lt_half`), and the
@@ -54,7 +60,8 @@ A symmetric matrix `F` is represented by its quadratic form `q x = xᵀFx`, and 
   appears the statement is true for every real `τ`; at `τ = 0` Lean's convention `x / 0 = 0`
   removes the slack term `‖x‖²/τ²` from hypothesis and conclusion alike (the rule without
   slack), so no statement owes its truth in the intended regime `0 < c`, `0 < τ` to that
-  convention.
+  convention. Likewise, where no hypothesis on `c` appears (T4(b), T4(c)) the statement holds
+  for every real `c`.
 * In every bound on a conditional `σ` each `Real.sqrt` is taken of a quantity that the
   hypotheses, or an explicit conjunct of the conclusion such as `0 < Fe`, make positive. In
   the limit statements (`Filter.Tendsto … atTop`) only large `F` matters, and there the
@@ -326,8 +333,10 @@ What is proved is the invariance itself: the verdict does not depend on the orth
 matrices are written.
 
 Changed vs target: the target says "a linear isometry `Q`"; equality of the verdicts needs
-`Q` onto (an isometry equivalence). For an isometry that is not onto only
-`invented_of_invented_comp` holds and the converse fails (`subspace_can_hide_invented`). -/
+`Q` onto (an isometry equivalence). A linear isometry of a finite-dimensional space to itself
+is onto, so there the target holds exactly as worded (`linearIsometry_invariant`). For an
+isometry that is not onto only the direction `invented_of_invented_comp` is available; the
+other direction can fail (`subspace_can_hide_invented`). -/
 theorem rotation_invariant (Q : V ≃ₗᵢ[ℝ] V') (c τ : ℝ) (qe qb : V' → ℝ) :
     (Invented c τ (qe ∘ Q) (qb ∘ Q) ↔ Invented c τ qe qb) ∧
       (Lost c τ (qe ∘ Q) (qb ∘ Q) ↔ Lost c τ qe qb) :=
@@ -338,6 +347,39 @@ theorem rotation_invariant_pre (Q : V ≃ₗᵢ[ℝ] V') (qe qb : V' → ℝ) :
     (Invented cPre τPre (qe ∘ Q) (qb ∘ Q) ↔ Invented cPre τPre qe qb) ∧
       (Lost cPre τPre (qe ∘ Q) (qb ∘ Q) ↔ Lost cPre τPre qe qb) :=
   rotation_invariant Q cPre τPre qe qb
+
+/-- T4(b) for a linear isometry between finite-dimensional spaces of equal dimension: such a
+map is onto, so the verdict for `(qe ∘ Q, qb ∘ Q)` equals the verdict for `(qe, qb)`. -/
+theorem linearIsometry_invariant_of_finrank_eq [FiniteDimensional ℝ V] [FiniteDimensional ℝ V']
+    (Q : V →ₗᵢ[ℝ] V') (hd : Module.finrank ℝ V = Module.finrank ℝ V') (c τ : ℝ)
+    (qe qb : V' → ℝ) :
+    (Invented c τ (qe ∘ Q) (qb ∘ Q) ↔ Invented c τ qe qb) ∧
+      (Lost c τ (qe ∘ Q) (qb ∘ Q) ↔ Lost c τ qe qb) :=
+  rotation_invariant (Q.toLinearIsometryEquiv hd) c τ qe qb
+
+/-- **T4(b) (invariance under a linear isometry, as worded in the target).** Let `V` be a
+finite-dimensional real normed space (for the pre-registered rule: `EuclideanSpace ℝ (Fin d)`,
+the space of log-parameters) and `Q : V →ₗᵢ[ℝ] V` any linear isometry of `V` to itself. Then
+the verdict for `(qe ∘ Q, qb ∘ Q)` equals the verdict for `(qe, qb)`: INVENTED iff INVENTED and
+LOST iff LOST. No hypothesis on `c`, `τ` or the forms.
+
+Pre-registration: "It is rotation-invariant, so near-equal box eigenvalues cannot flip it."
+
+Changed vs target: finite dimension of `V` is assumed (it makes `Q` onto). For a linear
+isometry into a larger space the claim is false (`subspace_can_hide_invented`). -/
+theorem linearIsometry_invariant {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+    [FiniteDimensional ℝ V] (Q : V →ₗᵢ[ℝ] V) (c τ : ℝ) (qe qb : V → ℝ) :
+    (Invented c τ (qe ∘ Q) (qb ∘ Q) ↔ Invented c τ qe qb) ∧
+      (Lost c τ (qe ∘ Q) (qb ∘ Q) ↔ Lost c τ qe qb) :=
+  linearIsometry_invariant_of_finrank_eq Q rfl c τ qe qb
+
+-- Non-vacuity: every linear isometry of `ℝ^d` (Euclidean norm) to itself, pre-registered
+-- constants.
+example (d : ℕ) (Q : EuclideanSpace ℝ (Fin d) →ₗᵢ[ℝ] EuclideanSpace ℝ (Fin d))
+    (qe qb : EuclideanSpace ℝ (Fin d) → ℝ) :
+    (Invented cPre τPre (qe ∘ Q) (qb ∘ Q) ↔ Invented cPre τPre qe qb) ∧
+      (Lost cPre τPre (qe ∘ Q) (qb ∘ Q) ↔ Lost cPre τPre qe qb) :=
+  linearIsometry_invariant Q cPre τPre qe qb
 
 /-- Reparametrising `u = Q u'` turns the Jacobian `J` into `J ∘ Q`, and the Fisher form of
 `J ∘ Q` is the Fisher form of `J` composed with `Q`. -/
@@ -509,7 +551,9 @@ INVENTED then `qe e ≤ 1/τ²`: along `e` the emulator holds at most one range-
 information, i.e. its conditional `σ_emu(e) = 1/√(qe e)` is at least `τ`
 (`exact_null_sigma_ge`). No hypothesis on `c`, `τ` or the forms.
 
-Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." -/
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f."
+
+Changed vs target: nothing. -/
 theorem exact_null_le {c τ : ℝ} {qe qb : V → ℝ} {e : V} (he : ‖e‖ = 1) (hb : qb e = 0)
     (h : ¬ Invented c τ qe qb) : qe e ≤ 1 / τ ^ 2 := by
   have h1 := not_invented_iff.mp h e
@@ -522,12 +566,31 @@ INVENTED. (This is the contrapositive of `exact_null_le`, stated separately beca
 form in which the gate is applied.)
 
 Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." and "Exact nulls,
-checked individually: INVENTED if σ_emu(e_R) < σ_f." -/
+checked individually: INVENTED if σ_emu(e_R) < σ_f."
+
+Changed vs target: nothing; `e` is the unit direction of the first clause, and the unit norm
+cannot be dropped (`exact_null_needs_unit`). -/
 theorem invented_of_exact_null {c τ : ℝ} {qe qb : V → ℝ} {e : V} (he : ‖e‖ = 1)
     (hb : qb e = 0) (h : 1 / τ ^ 2 < qe e) : Invented c τ qe qb := by
   refine ⟨e, ?_⟩
   rw [he, hb, zero_div, zero_add, one_pow]
   exact h
+
+/-- **The unit norm cannot be dropped in the converse of T4(c).** For `τ > 0` and any `c`, the
+one-dimensional pair `F_emu = 1/(2τ²)`, `F_box = 0` and the vector `e = 2` (of norm `2`)
+satisfy `qb e = 0` and `qe e > 1/τ²`, yet the pair is not INVENTED. -/
+theorem exact_null_needs_unit {c τ : ℝ} (hτ : 0 < τ) :
+    (fun x : ℝ => 0 * x ^ 2) 2 = 0 ∧
+      1 / τ ^ 2 < (fun x : ℝ => 1 / (2 * τ ^ 2) * x ^ 2) 2 ∧
+      ¬ Invented c τ (fun x : ℝ => 1 / (2 * τ ^ 2) * x ^ 2) (fun x : ℝ => 0 * x ^ 2) := by
+  have hs : 0 < 1 / τ ^ 2 := by positivity
+  have e : 1 / (2 * τ ^ 2) = 1 / τ ^ 2 / 2 := by ring
+  refine ⟨by norm_num, ?_, ?_⟩
+  · show 1 / τ ^ 2 < 1 / (2 * τ ^ 2) * 2 ^ 2
+    rw [e]
+    linarith
+  · rw [invented_one_dim_iff, zero_div, zero_add, not_lt, e]
+    linarith
 
 /-- For `τ > 0` and `F > 0`: `1/√F < τ` iff `F > 1/τ²` (conditional `σ` below `τ` iff the
 information exceeds one range-width's worth). -/
@@ -545,18 +608,26 @@ theorem one_div_sqrt_lt_iff {τ F : ℝ} (hτ : 0 < τ) (hF : 0 < F) :
     have h'' : τ * Real.sqrt F ≤ 1 := not_lt.mp h'
     nlinarith [mul_pos hτ hs]
 
-/-- **T4(c) (exact null, `σ` form).** With `0 < τ`, a unit direction `e` with `qb e = 0` and
-`qe e > 0` (so that the conditional `σ_emu(e) = 1/√(qe e)` is a finite positive number): if
-the pair is not INVENTED then `τ ≤ σ_emu(e)`. When `qe e = 0` the emulator's conditional `σ`
-along `e` is infinite and there is nothing to state; that case is excluded so that the
-statement never rests on `1/√0`.
+/-- **T4(c) (exact null, `σ` form).** Let `e` be a unit direction with `qb e = 0` and
+`qe e > 0` (so that the conditional `σ_emu(e) = 1/√(qe e)` is a finite positive number). If
+the pair is not INVENTED then `τ ≤ σ_emu(e)`. No hypothesis on `c`; none on `τ` either (for
+`τ ≤ 0` the conclusion holds because `σ_emu(e) > 0`).
 
-Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." -/
-theorem exact_null_sigma_ge {c τ : ℝ} (hτ : 0 < τ) {qe qb : V → ℝ} {e : V} (he : ‖e‖ = 1)
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f."
+
+Changed vs target: the target's parenthesis "(conditional σ_emu(e) ≥ τ)" carries the extra
+hypothesis `qe e > 0` here. When `qe e = 0` the emulator's conditional `σ` along `e` is
+infinite and the bound holds in the extended sense, but Lean's `1/√0 = 0` would make the
+literal inequality `τ ≤ 1/√(qe e)` false for `τ > 0`; that case is covered by `exact_null_le`,
+which needs no such hypothesis. -/
+theorem exact_null_sigma_ge {c τ : ℝ} {qe qb : V → ℝ} {e : V} (he : ‖e‖ = 1)
     (hb : qb e = 0) (hpos : 0 < qe e) (h : ¬ Invented c τ qe qb) :
     τ ≤ 1 / Real.sqrt (qe e) := by
   by_contra h'
-  exact not_lt.mpr (exact_null_le he hb h) ((one_div_sqrt_lt_iff hτ hpos).mp (not_le.mp h'))
+  have h'' : 1 / Real.sqrt (qe e) < τ := not_le.mp h'
+  have hσ : 0 < 1 / Real.sqrt (qe e) := one_div_pos.mpr (Real.sqrt_pos.mpr hpos)
+  have hτ : 0 < τ := lt_trans hσ h''
+  exact not_lt.mpr (exact_null_le he hb h) ((one_div_sqrt_lt_iff hτ hpos).mp h'')
 
 /-- **T4(c) (exact null, `σ` form, converse).** If `qb e = 0` on a unit direction `e`,
 `qe e > 0`, and the emulator's conditional `σ_emu(e) = 1/√(qe e)` is below `τ`, then the pair
@@ -574,7 +645,7 @@ not INVENTED has conditional `σ_emu(e) ≥ ln 1.5`. -/
 theorem exact_null_sigma_ge_pre {qe qb : V → ℝ} {e : V} (he : ‖e‖ = 1) (hb : qb e = 0)
     (hpos : 0 < qe e) (h : ¬ Invented cPre τPre qe qb) :
     Real.log (3 / 2) ≤ 1 / Real.sqrt (qe e) :=
-  exact_null_sigma_ge τPre_pos he hb hpos h
+  exact_null_sigma_ge he hb hpos h
 
 /-- T4(c), converse, at the pre-registered constants: conditional `σ_emu(e) < ln 1.5` on an
 exact null of the box is INVENTED. -/
@@ -595,6 +666,49 @@ theorem exact_null_sigma_gt_log_band_pre {qe qb : V → ℝ} {e : V} (he : ‖e�
   lt_of_lt_of_le (Real.log_lt_log (by norm_num) (by norm_num))
     (exact_null_sigma_ge_pre he hb hpos h)
 
+/-- **T4(c), one dimension: against an exact null the rule is `F_emu ≤ 1/τ²`.** For `0 < c`
+and `F_emu ≥ 0`, the one-dimensional pair `(F_emu, F_box = 0)` is neither INVENTED nor LOST
+if and only if `F_emu ≤ 1/τ²`. (LOST cannot fire against an exact null.) -/
+theorem null_one_dim_not_flagged_iff {c τ Fe : ℝ} (hc : 0 < c) (hFe : 0 ≤ Fe) :
+    (¬ Invented c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => 0 * x ^ 2) ∧
+        ¬ Lost c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => 0 * x ^ 2)) ↔
+      Fe ≤ 1 / τ ^ 2 := by
+  rw [invented_one_dim_iff, lost_one_dim_iff, zero_div, zero_add, not_lt, not_lt]
+  constructor
+  · exact fun h => h.1
+  · intro h
+    have h1 : 0 ≤ Fe / c := div_nonneg hFe hc.le
+    have h2 : 0 ≤ 1 / τ ^ 2 := by positivity
+    exact ⟨h, by linarith⟩
+
+/-- **T4(c), one dimension, `σ` form: against an exact null the rule is `σ_emu ≥ τ`.** For
+`0 < c`, `0 < τ` and `F_emu > 0`, the one-dimensional pair `(F_emu, F_box = 0)` is neither
+INVENTED nor LOST if and only if `τ ≤ σ_emu = 1/√F_emu`.
+
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." -/
+theorem null_one_dim_not_flagged_iff_sigma {c τ Fe : ℝ} (hc : 0 < c) (hτ : 0 < τ)
+    (hFe : 0 < Fe) :
+    (¬ Invented c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => 0 * x ^ 2) ∧
+        ¬ Lost c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => 0 * x ^ 2)) ↔
+      τ ≤ 1 / Real.sqrt Fe := by
+  rw [null_one_dim_not_flagged_iff hc hFe.le]
+  constructor
+  · intro h
+    by_contra h'
+    exact absurd ((one_div_sqrt_lt_iff hτ hFe).mp (not_le.mp h')) (not_lt.mpr h)
+  · intro h
+    by_contra h'
+    exact absurd ((one_div_sqrt_lt_iff hτ hFe).mpr (not_le.mp h')) (not_lt.mpr h)
+
+/-- T4(c), one dimension, at the pre-registered constants: against an exact null of the box
+(`F_box = 0`) an emulator with `F_emu > 0` is neither INVENTED nor LOST if and only if
+`σ_emu = 1/√F_emu ≥ ln 1.5`. -/
+theorem null_one_dim_not_flagged_iff_sigma_pre {Fe : ℝ} (hFe : 0 < Fe) :
+    (¬ Invented cPre τPre (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => 0 * x ^ 2) ∧
+        ¬ Lost cPre τPre (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => 0 * x ^ 2)) ↔
+      Real.log (3 / 2) ≤ 1 / Real.sqrt Fe :=
+  null_one_dim_not_flagged_iff_sigma cPre_pos τPre_pos hFe
+
 -- Non-vacuity of T4(c), forward, at the pre-registered `τ`: `F_emu = 4` on an exact null is
 -- not INVENTED (because `4 ≤ 1/(ln 1.5)²`), and the theorem returns exactly that bound.
 example : (fun x : ℝ => 4 * x ^ 2) 1 ≤ 1 / τPre ^ 2 :=
@@ -607,7 +721,7 @@ example : (fun x : ℝ => 4 * x ^ 2) 1 ≤ 1 / τPre ^ 2 :=
 -- Non-vacuity of T4(c), `σ` form, on the same pair.
 example : τPre ≤ 1 / Real.sqrt ((fun x : ℝ => 4 * x ^ 2) 1) :=
   exact_null_sigma_ge (c := cPre) (qe := fun x : ℝ => 4 * x ^ 2) (qb := fun x : ℝ => 0 * x ^ 2)
-    (e := (1 : ℝ)) τPre_pos
+    (e := (1 : ℝ))
     (by simp) (by simp) (by norm_num)
     (by
       rw [invented_one_dim_iff, zero_div, zero_add, not_lt]
@@ -618,6 +732,25 @@ example : τPre ≤ 1 / Real.sqrt ((fun x : ℝ => 4 * x ^ 2) 1) :=
 example : Invented cPre τPre (fun x : ℝ => 10 * x ^ 2) (fun _ : ℝ => 0) :=
   invented_of_exact_null (e := (1 : ℝ)) (by simp) rfl
     (lt_of_le_of_lt inv_τPre_sq_le_nine (by norm_num))
+
+-- Non-vacuity of the `σ` converse on the same pair: `σ_emu = 1/√10 < ln 1.5`.
+example : Invented cPre τPre (fun x : ℝ => 10 * x ^ 2) (fun _ : ℝ => 0) := by
+  refine invented_of_exact_null_sigma_lt (e := (1 : ℝ)) (by simp) rfl (by norm_num) ?_
+  show 1 / Real.sqrt (10 * (1 : ℝ) ^ 2) < τPre
+  rw [one_pow, mul_one]
+  exact (one_div_sqrt_lt_iff τPre_pos (by norm_num)).mpr
+    (lt_of_le_of_lt inv_τPre_sq_le_nine (by norm_num))
+
+-- The rule against an exact null at the pre-registered constants: `F_emu = 4`, `F_box = 0`
+-- has `σ_emu = 1/2 ≥ ln 1.5`, so it is neither INVENTED nor LOST.
+example : ¬ Invented cPre τPre (fun x : ℝ => 4 * x ^ 2) (fun x : ℝ => 0 * x ^ 2) ∧
+    ¬ Lost cPre τPre (fun x : ℝ => 4 * x ^ 2) (fun x : ℝ => 0 * x ^ 2) := by
+  refine (null_one_dim_not_flagged_iff_sigma_pre (by norm_num)).mpr ?_
+  have h2 : Real.sqrt 4 = 2 := by
+    rw [show (4 : ℝ) = 2 ^ 2 by norm_num]
+    exact Real.sqrt_sq (by norm_num)
+  rw [h2]
+  exact τPre_le_half
 
 end ExactNull
 
@@ -644,17 +777,20 @@ theorem fisher_exact_null_norm_le {c τ : ℝ} (hτ : 0 < τ) (Je Jb : V →L[�
   have h3 : 0 ≤ 1 / τ := by positivity
   exact (sq_le_sq₀ (norm_nonneg _) h3).mp (h1.trans_eq h2.symm)
 
-/-- **T4(c) for Jacobians, `σ` form.** With `J e = 0`, `‖e‖ = 1`, `0 < τ` and `J̃ e ≠ 0`: if
-the pair of Fisher forms is not INVENTED then `τ ≤ 1/‖J̃ e‖ = σ_emu(e)`. -/
-theorem fisher_exact_null_sigma_ge {c τ : ℝ} (hτ : 0 < τ) (Je Jb : V →L[ℝ] W) {e : V}
+/-- **T4(c) for Jacobians, `σ` form.** With `J e = 0`, `‖e‖ = 1` and `J̃ e ≠ 0`: if the pair
+of Fisher forms is not INVENTED then `τ ≤ 1/‖J̃ e‖ = σ_emu(e)`. (No sign hypothesis on `τ`: for
+`τ ≤ 0` the conclusion holds because `σ_emu(e) > 0`.) -/
+theorem fisher_exact_null_sigma_ge {c τ : ℝ} (Je Jb : V →L[ℝ] W) {e : V}
     (he : ‖e‖ = 1) (hb : Jb e = 0) (hne : Je e ≠ 0)
     (h : ¬ Invented c τ (fisherForm Je) (fisherForm Jb)) : τ ≤ 1 / ‖Je e‖ := by
-  have h1 := fisher_exact_null_norm_le hτ Je Jb he hb h
   have hpos : 0 < ‖Je e‖ := norm_pos_iff.mpr hne
-  rw [le_div_iff₀ hpos]
-  have h2 := mul_le_mul_of_nonneg_left h1 hτ.le
-  have h3 : τ * (1 / τ) = 1 := by field_simp
-  linarith
+  rcases le_or_gt τ 0 with hτ | hτ
+  · exact hτ.trans (by positivity)
+  · have h1 := fisher_exact_null_norm_le hτ Je Jb he hb h
+    rw [le_div_iff₀ hpos]
+    have h2 := mul_le_mul_of_nonneg_left h1 hτ.le
+    have h3 : τ * (1 / τ) = 1 := by field_simp
+    linarith
 
 /-- Along the line through a unit vector `e`, isometrically parametrised by `t ↦ t • e`, a
 Fisher form is the one-dimensional form `t ↦ (‖J e‖²)·t²`. -/
@@ -697,6 +833,56 @@ theorem fisher_null_line_invented_iff_sigma {c τ : ℝ} (hτ : 0 < τ) (Je Jb :
     positivity
   rw [fisher_null_line_invented_iff Je Jb he hb, one_div_sqrt_lt_iff hτ hpos]
 
+/-- On the null line the mirror flag never fires: with `J e = 0`, `‖e‖ = 1` and `0 < c`, the
+pair of Fisher forms restricted to the line `ℝ·e` is not LOST. So on an exact null checked on
+its own, the whole rule (INVENTED or LOST) reduces to the INVENTED test of
+`fisher_null_line_invented_iff`. -/
+theorem fisher_null_line_not_lost {c τ : ℝ} (hc : 0 < c) (Je Jb : V →L[ℝ] W) {e : V}
+    (he : ‖e‖ = 1) (hb : Jb e = 0) :
+    ¬ Lost c τ (fisherForm Je ∘ LinearIsometry.toSpanSingleton ℝ V he)
+        (fisherForm Jb ∘ LinearIsometry.toSpanSingleton ℝ V he) := by
+  have h0 : fisherForm Jb e = 0 := by simp [fisherForm, hb]
+  have h1 : 0 ≤ fisherForm Je e / c := div_nonneg (fisherForm_nonneg Je e) hc.le
+  have h2 : 0 ≤ 1 / τ ^ 2 := by positivity
+  rw [fisherForm_comp_toSpanSingleton, fisherForm_comp_toSpanSingleton, lost_one_dim_iff, h0,
+    not_lt]
+  linarith
+
+/-- **T4(c), the whole rule restricted to the null line, `σ` form.** With `J e = 0`,
+`‖e‖ = 1`, `0 < c`, `0 < τ` and `J̃ e ≠ 0`: the pair of Fisher forms restricted to the line
+`ℝ·e` is neither INVENTED nor LOST if and only if `τ ≤ σ_emu(e) = 1/√(eᵀ F_emu e)`.
+
+Pre-registration: "On an exact null (σ_box infinite) it is σ_emu ≥ σ_f." -/
+theorem fisher_null_line_not_flagged_iff_sigma {c τ : ℝ} (hc : 0 < c) (hτ : 0 < τ)
+    (Je Jb : V →L[ℝ] W) {e : V} (he : ‖e‖ = 1) (hb : Jb e = 0) (hne : Je e ≠ 0) :
+    (¬ Invented c τ (fisherForm Je ∘ LinearIsometry.toSpanSingleton ℝ V he)
+          (fisherForm Jb ∘ LinearIsometry.toSpanSingleton ℝ V he) ∧
+        ¬ Lost c τ (fisherForm Je ∘ LinearIsometry.toSpanSingleton ℝ V he)
+          (fisherForm Jb ∘ LinearIsometry.toSpanSingleton ℝ V he)) ↔
+      τ ≤ 1 / Real.sqrt (fisherForm Je e) := by
+  rw [fisher_null_line_invented_iff_sigma hτ Je Jb he hb hne, not_lt]
+  exact ⟨fun h => h.1, fun h => ⟨h, fisher_null_line_not_lost hc Je Jb he hb⟩⟩
+
+-- Non-vacuity of T4(c) for Jacobians, in the Euclidean plane with `τ = 1`: the box sees only
+-- the first coordinate (`J = proj₀`), the emulator only the second (`J̃ = proj₁`), so `e₂` is
+-- an exact null of the box. The pair is not INVENTED, and the theorem gives
+-- `τ = 1 ≤ 1/‖J̃ e₂‖`.
+example : (1 : ℝ) ≤ 1 / ‖(EuclideanSpace.proj (1 : Fin 2) : EuclideanSpace ℝ (Fin 2) →L[ℝ] ℝ)
+    (EuclideanSpace.single (1 : Fin 2) (1 : ℝ))‖ := by
+  refine fisher_exact_null_sigma_ge (c := cPre)
+    (EuclideanSpace.proj (1 : Fin 2) : EuclideanSpace ℝ (Fin 2) →L[ℝ] ℝ)
+    (EuclideanSpace.proj (0 : Fin 2) : EuclideanSpace ℝ (Fin 2) →L[ℝ] ℝ)
+    (by simp) (by simp) (by simp) ?_
+  rw [not_invented_iff]
+  intro x
+  have hn : ‖x‖ ^ 2 = x 0 ^ 2 + x 1 ^ 2 := by
+    rw [EuclideanSpace.real_norm_sq_eq, Fin.sum_univ_two]
+  have h1 : 0 ≤ x 0 ^ 2 / cPre := div_nonneg (sq_nonneg _) cPre_pos.le
+  have h2 : 0 ≤ x 0 ^ 2 := sq_nonneg _
+  simp only [fisherForm_apply, PiLp.proj_apply, Real.norm_eq_abs, sq_abs, hn]
+  simp only [one_pow, div_one]
+  linarith
+
 end ExactNullFisher
 
 /-! ## T4(d): the tight regime -/
@@ -713,7 +899,11 @@ LOST, for every `τ`. In directions where both forms are positive the hypothesis
 
 Pre-registration: "Where the box constrains tightly, the I/τ² term is negligible and the rule
 is σ_emu/σ_box ∈ [0.8, 1.25]." This is the half "ratio inside the interval implies pass"; it
-holds at every `F_box`, not only in the tight regime. -/
+holds at every `F_box`, not only in the tight regime.
+
+Changed vs target: `0 < c` is made explicit (the target leaves the sign of `c` unsaid). For
+arbitrary real-valued forms it cannot be dropped: with `c = −2` the statement fails (see the
+example after `not_flagged_of_sandwich_pre`). The forms themselves need no hypothesis. -/
 theorem not_flagged_of_sandwich {c τ : ℝ} (hc : 0 < c) {qe qb : V → ℝ}
     (h : ∀ x, c * qb x ≤ qe x ∧ qe x ≤ qb x / c) :
     ¬ Invented c τ qe qb ∧ ¬ Lost c τ qe qb := by
@@ -749,6 +939,17 @@ example : ¬ Invented cPre τPre (fun x : ℝ => 3 * x ^ 2) (fun x : ℝ => 4 * 
     · rw [le_div_iff₀ (by norm_num)]
       nlinarith)
 
+-- `0 < c` cannot be dropped from the sandwich: with `c = −2`, `τ = 1`, `qe x = −3x²` and
+-- `qb x = 3x²` the two pointwise inequalities hold and LOST fires.
+example : (∀ x : ℝ, (-2 : ℝ) * (3 * x ^ 2) ≤ -3 * x ^ 2 ∧ -3 * x ^ 2 ≤ 3 * x ^ 2 / (-2)) ∧
+    Lost (-2) 1 (fun x : ℝ => -3 * x ^ 2) (fun x : ℝ => 3 * x ^ 2) := by
+  constructor
+  · intro x
+    have hx : 0 ≤ x ^ 2 := sq_nonneg x
+    constructor <;> linarith
+  · rw [lost_one_dim_iff]
+    norm_num
+
 /-- Real-number core of the ratio bounds: `e`, `b` play `F_emu`, `F_box` along one unit
 direction and `s` plays `1/τ²`. -/
 theorem ratio_bounds_core {c s e b : ℝ} (hc : 0 < c) (hb : 0 < b)
@@ -771,10 +972,16 @@ unit direction with `qb x > 0`. If the pair is neither INVENTED nor LOST then
 The corrections `c/(τ²·qb x)` and `1/(τ²·qb x)` are the contribution of the slack `I/τ²`.
 They vanish as `qb x → ∞` (`tendsto_ratio_lower`, `tendsto_ratio_upper`), which leaves
 `[c, 1/c]` for the information ratio, that is `[√c, 1/√c]` for `σ_emu/σ_box`. At finite
-`qb x` the interval is strictly wider than `[c, 1/c]`.
+`qb x` (and `τ ≠ 0`) the interval is strictly wider than `[c, 1/c]`, and in one dimension its
+end points are attained by passing emulators (`sigma_ratio_lt_at_boundary`,
+`sigma_ratio_gt_at_boundary`).
 
 Pre-registration: "Where the box constrains tightly, the I/τ² term is negligible and the rule
-is σ_emu/σ_box ∈ [0.8, 1.25]." -/
+is σ_emu/σ_box ∈ [0.8, 1.25]."
+
+Changed vs target: the target states this in one dimension (`ratio_bounds_one_dim`); this is
+the same bound along any unit direction of any normed space. `0 < c` and `qb x > 0` are made
+explicit. -/
 theorem ratio_bounds_of_not_flagged {c τ : ℝ} (hc : 0 < c) {qe qb : V → ℝ} {x : V}
     (hx : ‖x‖ = 1) (hb : 0 < qb x) (hI : ¬ Invented c τ qe qb) (hL : ¬ Lost c τ qe qb) :
     c - c / (τ ^ 2 * qb x) ≤ qe x / qb x ∧ qe x / qb x ≤ 1 / c + 1 / (τ ^ 2 * qb x) := by
@@ -786,6 +993,29 @@ theorem ratio_bounds_of_not_flagged {c τ : ℝ} (hc : 0 < c) {qe qb : V → ℝ
   have e2 : 1 / (τ ^ 2 * qb x) = 1 / τ ^ 2 / qb x := by ring
   rw [e1, e2]
   exact h
+
+-- Non-vacuity of the directional form in the Euclidean plane at the pre-registered constants:
+-- `F_emu = diag(3, 1)`, `F_box = diag(4, 1)`, unit direction `e₁`, where `F_emu/F_box = 3/4`.
+example : cPre - cPre / (τPre ^ 2 * 4) ≤ (3 : ℝ) / 4 ∧
+    (3 : ℝ) / 4 ≤ 1 / cPre + 1 / (τPre ^ 2 * 4) := by
+  have hsand : ∀ x : EuclideanSpace ℝ (Fin 2),
+      cPre * (4 * x 0 ^ 2 + x 1 ^ 2) ≤ 3 * x 0 ^ 2 + x 1 ^ 2 ∧
+        3 * x 0 ^ 2 + x 1 ^ 2 ≤ (4 * x 0 ^ 2 + x 1 ^ 2) / cPre := by
+    intro x
+    have h0 : 0 ≤ x 0 ^ 2 := sq_nonneg _
+    have h1 : 0 ≤ x 1 ^ 2 := sq_nonneg _
+    have hc : cPre = 16 / 25 := rfl
+    rw [hc]
+    constructor
+    · nlinarith
+    · rw [le_div_iff₀ (by norm_num)]
+      nlinarith
+  have hnf := not_flagged_of_sandwich_pre
+    (qe := fun x : EuclideanSpace ℝ (Fin 2) => 3 * x 0 ^ 2 + x 1 ^ 2)
+    (qb := fun x : EuclideanSpace ℝ (Fin 2) => 4 * x 0 ^ 2 + x 1 ^ 2) hsand
+  have h := ratio_bounds_of_not_flagged (x := EuclideanSpace.single (0 : Fin 2) (1 : ℝ))
+    cPre_pos (by simp) (by simp) hnf.1 hnf.2
+  simpa using h
 
 /-- **T4(d), one dimension, exact form.** For `0 < c` and `F_box > 0`, the one-dimensional
 pair `(F_emu, F_box)` is neither INVENTED nor LOST if and only if
@@ -816,8 +1046,12 @@ the one-dimensional pair `(F_emu, F_box)` (forms `x ↦ F·x²` on `ℝ`) is nei
 LOST, then `c − c/(τ²·F_box) ≤ F_emu/F_box ≤ 1/c + 1/(τ²·F_box)`.
 
 Pre-registration: "Where the box constrains tightly, the I/τ² term is negligible and the rule
-is σ_emu/σ_box ∈ [0.8, 1.25]." (`F_box > 0` is needed for the ratio to exist; the target
-leaves it implicit.) -/
+is σ_emu/σ_box ∈ [0.8, 1.25]."
+
+Changed vs target: `0 < c` and `F_box > 0` are made explicit; the target leaves them unsaid.
+`F_box > 0` is needed for the ratio `F_emu/F_box` to exist (at `F_box = 0` Lean's `x/0 = 0`
+would turn the lower bound into the false statement `c ≤ 0`). The converse also holds
+(`not_flagged_one_dim_iff`). -/
 theorem ratio_bounds_one_dim {c τ Fe Fb : ℝ} (hc : 0 < c) (hFb : 0 < Fb)
     (hI : ¬ Invented c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2))
     (hL : ¬ Lost c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2)) :
@@ -877,6 +1111,31 @@ theorem ratio_lower_pos {c τ F : ℝ} (hc : 0 < c) (hT : 1 < τ ^ 2 * F) :
     nlinarith
   linarith
 
+/-- At every finite `F` with `τ²·F > 1` the two `σ` bounds of T4(d) lie strictly outside
+`[√c, 1/√c]`: `1/√(1/c + 1/(τ²·F)) < √c` and `1/√c < 1/√(c − c/(τ²·F))`. So the bounds allow
+strictly more than `[√c, 1/√c]` at finite `F` and reach that interval only in the limit. -/
+theorem sigma_bounds_strict {c τ F : ℝ} (hc : 0 < c) (hT : 1 < τ ^ 2 * F) :
+    1 / Real.sqrt (1 / c + 1 / (τ ^ 2 * F)) < Real.sqrt c ∧
+      1 / Real.sqrt c < 1 / Real.sqrt (c - c / (τ ^ 2 * F)) := by
+  have h0 : 0 < τ ^ 2 * F := by linarith
+  have hpos : 0 < 1 / (τ ^ 2 * F) := by positivity
+  have hcpos : 0 < c / (τ ^ 2 * F) := by positivity
+  have hlow : 0 < c - c / (τ ^ 2 * F) := ratio_lower_pos hc hT
+  have hinv : 0 < 1 / c := by positivity
+  constructor
+  · have h1 : Real.sqrt (1 / c) < Real.sqrt (1 / c + 1 / (τ ^ 2 * F)) :=
+      Real.sqrt_lt_sqrt hinv.le (by linarith)
+    have h2 : 0 < Real.sqrt (1 / c) := Real.sqrt_pos.mpr hinv
+    have h3 : 1 / Real.sqrt (1 / c + 1 / (τ ^ 2 * F)) < 1 / Real.sqrt (1 / c) :=
+      one_div_lt_one_div_of_lt h2 h1
+    have e : 1 / Real.sqrt (1 / c) = Real.sqrt c := by
+      rw [one_div, one_div, Real.sqrt_inv, inv_inv]
+    rw [e] at h3
+    exact h3
+  · have h1 : Real.sqrt (c - c / (τ ^ 2 * F)) < Real.sqrt c :=
+      Real.sqrt_lt_sqrt hlow.le (by linarith)
+    exact one_div_lt_one_div_of_lt (Real.sqrt_pos.mpr hlow) h1
+
 /-- Real-number core of the `σ` bounds: `e`, `b` play `F_emu`, `F_box` along one unit
 direction and `s` plays `1/τ²`; `s < b` says `τ²·F_box > 1`. -/
 theorem sigma_bounds_core {c s e b : ℝ} (hc : 0 < c) (hs : 0 ≤ s) (hT : s < b)
@@ -911,7 +1170,7 @@ with `τ²·qb x > 1` (the box's conditional `σ_box(x) = 1/√(qb x)` is below 
 where `σ_emu(x)/σ_box(x) = (1/√(qe x))/(1/√(qb x))`. Both square roots are of positive
 numbers (`ratio_lower_pos`). The two bounds tend to `√c` and `1/√c` as `qb x → ∞`
 (`tendsto_sigma_lower`, `tendsto_sigma_upper`); at finite `qb x` they are strictly outside
-`[√c, 1/√c]`.
+`[√c, 1/√c]` (`sigma_bounds_strict`).
 
 Pre-registration: "Where the box constrains tightly, the I/τ² term is negligible and the rule
 is σ_emu/σ_box ∈ [0.8, 1.25]." -/
@@ -968,6 +1227,22 @@ example : 0 < (900 : ℝ) ∧
   sigma_ratio_bounds_one_dim cPre_pos (by nlinarith [third_le_τPre, τPre_pos])
     (perfect_not_flagged_pre (q := fun x : ℝ => 900 * x ^ 2) (fun x => by positivity)).1
     (perfect_not_flagged_pre (q := fun x : ℝ => 900 * x ^ 2) (fun x => by positivity)).2
+
+/-- The bounds of `sigma_ratio_bounds_one_dim` with `σ_emu/σ_box` written as `√(F_box/F_emu)`:
+for `0 < c` and `τ²·F_box > 1`, a one-dimensional pair that is neither INVENTED nor LOST has
+`F_emu > 0` and `1/√(1/c + 1/(τ²·F_box)) ≤ √(F_box/F_emu) ≤ 1/√(c − c/(τ²·F_box))`. -/
+theorem sqrt_ratio_bounds_one_dim {c τ Fe Fb : ℝ} (hc : 0 < c) (hT : 1 < τ ^ 2 * Fb)
+    (hI : ¬ Invented c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2))
+    (hL : ¬ Lost c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2)) :
+    0 < Fe ∧ 1 / Real.sqrt (1 / c + 1 / (τ ^ 2 * Fb)) ≤ Real.sqrt (Fb / Fe) ∧
+      Real.sqrt (Fb / Fe) ≤ 1 / Real.sqrt (c - c / (τ ^ 2 * Fb)) := by
+  obtain ⟨h0, h1, h2⟩ := sigma_ratio_bounds_one_dim hc hT hI hL
+  have hFb : 0 < Fb := by
+    by_contra h
+    have h3 := mul_nonpos_of_nonneg_of_nonpos (sq_nonneg τ) (not_lt.mp h)
+    linarith
+  rw [sigma_ratio_eq_sqrt h0 hFb] at h1 h2
+  exact ⟨h0, h1, h2⟩
 
 /-- **T4(d), limit of the lower `σ` bound.** For `0 < c`,
 `1/√(1/c + 1/(τ²·F)) → √c` as `F → ∞`. -/
@@ -1055,15 +1330,13 @@ theorem not_flagged_of_sigma_ratio_pre {τ Fe Fb : ℝ} (hFe : 0 < Fe) (hFb : 0 
   · rw [sqrt_cPre, e]
     exact h2
 
-/-- **T4(d), eventual form.** For `0 < c`, `τ ≠ 0` and any tolerance `ε > 0`: for all
-sufficiently large `F_box`, every `F_emu` whose pair is neither INVENTED nor LOST satisfies
-`F_emu > 0` and `√c − ε < σ_emu/σ_box < 1/√c + ε`. -/
-theorem tight_regime_eventually {c τ : ℝ} (hc : 0 < c) (hτ : τ ≠ 0) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ Fb in atTop, 0 < Fb ∧ ∀ Fe : ℝ,
-      ¬ Invented c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2) →
-      ¬ Lost c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2) →
-        0 < Fe ∧ Real.sqrt c - ε < (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) ∧
-          (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) < 1 / Real.sqrt c + ε := by
+/-- A statement about real numbers only. For `0 < c`, `τ ≠ 0` and `ε > 0`: for all sufficiently
+large `F` we have `F > 0`, `τ²·F > 1`, and the two `σ` bounds of
+`sigma_ratio_bounds_of_not_flagged` are within `ε` of their limits `√c` and `1/√c`. -/
+theorem sigma_bounds_eventually {c τ : ℝ} (hc : 0 < c) (hτ : τ ≠ 0) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ F in atTop, 0 < F ∧ 1 < τ ^ 2 * F ∧
+      Real.sqrt c - ε < 1 / Real.sqrt (1 / c + 1 / (τ ^ 2 * F)) ∧
+      1 / Real.sqrt (c - c / (τ ^ 2 * F)) < 1 / Real.sqrt c + ε := by
   have hτ2 : 0 < τ ^ 2 := by positivity
   have h1 := (tendsto_sigma_lower hc τ).eventually_const_lt
     (show Real.sqrt c - ε < Real.sqrt c by linarith)
@@ -1073,7 +1346,20 @@ theorem tight_regime_eventually {c τ : ℝ} (hc : 0 < c) (hτ : τ ≠ 0) {ε :
     filter_upwards [eventually_gt_atTop (1 / τ ^ 2)] with F hF
     rw [div_lt_iff₀ hτ2] at hF
     linarith
-  filter_upwards [h1, h2, h3, eventually_gt_atTop (0 : ℝ)] with Fb a1 a2 a3 a4
+  filter_upwards [h1, h2, h3, eventually_gt_atTop (0 : ℝ)] with F a1 a2 a3 a4
+  exact ⟨a4, a3, a1, a2⟩
+
+/-- **T4(d), eventual form.** For `0 < c`, `τ ≠ 0` and any tolerance `ε > 0`: for all
+sufficiently large `F_box` (which is then positive), every `F_emu` whose pair is neither
+INVENTED nor LOST satisfies `F_emu > 0` and `√c − ε < σ_emu/σ_box < 1/√c + ε`. -/
+theorem tight_regime_eventually {c τ : ℝ} (hc : 0 < c) (hτ : τ ≠ 0) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ Fb in atTop, 0 < Fb ∧ ∀ Fe : ℝ,
+      ¬ Invented c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2) →
+      ¬ Lost c τ (fun x : ℝ => Fe * x ^ 2) (fun x : ℝ => Fb * x ^ 2) →
+        0 < Fe ∧ Real.sqrt c - ε < (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) ∧
+          (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) < 1 / Real.sqrt c + ε := by
+  filter_upwards [sigma_bounds_eventually hc hτ hε] with Fb h
+  obtain ⟨a4, a3, a1, a2⟩ := h
   refine ⟨a4, fun Fe hI hL => ?_⟩
   obtain ⟨b0, b1, b2⟩ := sigma_ratio_bounds_one_dim hc a3 hI hL
   exact ⟨b0, lt_of_lt_of_le a1 b1, lt_of_le_of_lt b2 a2⟩
@@ -1087,11 +1373,18 @@ theorem tight_regime_eventually {c τ : ℝ} (hc : 0 < c) (hτ : τ ≠ 0) {ε :
    `F_box ≥ F₀` and every `F_emu`: if the pair is neither INVENTED nor LOST then `F_emu > 0`
    and `√c − ε < σ_emu/σ_box < 1/√c + ε`.
 
-So as `F_box → ∞` the set of passing ratios converges to `[√c, 1/√c]`. It is NOT equal to that
-interval at any finite `F_box` (`sigma_ratio_lt_at_boundary`).
+So as `F_box → ∞` the set of passing ratios converges to `[√c, 1/√c]`. For `c ≤ 1` and `τ > 0`
+it is NOT equal to that interval at any finite `F_box > 0`: some passing emulator has a ratio
+below `√c` (`sigma_ratio_lt_at_boundary`), and when `τ²·F_box > 1` another has a ratio above
+`1/√c` (`sigma_ratio_gt_at_boundary`).
 
 Pre-registration: "Where the box constrains tightly, the I/τ² term is negligible and the rule
-is σ_emu/σ_box ∈ [0.8, 1.25]." -/
+is σ_emu/σ_box ∈ [0.8, 1.25]."
+
+Changed vs target: the target's "which gives σ_emu/σ_box → [0.8, 1.25] as F_box grows" is made
+precise as items 1 and 2; the limits of the two bounds themselves are `tendsto_sigma_lower`
+and `tendsto_sigma_upper`. `0 < c` is explicit, and `τ ≠ 0` excludes only the degenerate rule
+in which Lean's `1/0² = 0` removes the slack. -/
 theorem tight_regime {c τ : ℝ} (hc : 0 < c) (hτ : τ ≠ 0) :
     (∀ Fe Fb : ℝ, 0 < Fe → 0 < Fb →
         Real.sqrt c ≤ (1 / Real.sqrt Fe) / (1 / Real.sqrt Fb) →
@@ -1197,7 +1490,116 @@ theorem sigma_ratio_lt_at_boundary_pre {Fb : ℝ} (hFb : 0 < Fb) :
   have h := sigma_ratio_lt_at_boundary cPre_pos cPre_lt_one.le τPre_pos hFb
   rwa [sqrt_cPre] at h
 
+/-- **The other side.** For `0 < c ≤ 1`, `0 < τ` and `τ²·F_box > 1`, the emulator with
+`F_emu = c·(F_box − 1/τ²)` (the smallest information that is not LOST) has `F_emu > 0`, is
+neither INVENTED nor LOST, and its `σ_emu/σ_box` is strictly above `1/√c`. For `c = 0.64`
+this is a passing emulator with `σ_emu/σ_box > 1.25`. -/
+theorem sigma_ratio_gt_at_boundary {c τ Fb : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (hτ : 0 < τ)
+    (hT : 1 < τ ^ 2 * Fb) :
+    0 < c * (Fb - 1 / τ ^ 2) ∧
+      (¬ Invented c τ (fun x : ℝ => c * (Fb - 1 / τ ^ 2) * x ^ 2) (fun x : ℝ => Fb * x ^ 2) ∧
+        ¬ Lost c τ (fun x : ℝ => c * (Fb - 1 / τ ^ 2) * x ^ 2) (fun x : ℝ => Fb * x ^ 2)) ∧
+      1 / Real.sqrt c <
+        (1 / Real.sqrt (c * (Fb - 1 / τ ^ 2))) / (1 / Real.sqrt Fb) := by
+  have hτ2 : 0 < τ ^ 2 := by positivity
+  have hs : 0 < 1 / τ ^ 2 := by positivity
+  have hsb : 1 / τ ^ 2 < Fb := by
+    rw [div_lt_iff₀ hτ2, mul_comm]
+    exact hT
+  have hFb : 0 < Fb := lt_trans hs hsb
+  have hFe : 0 < c * (Fb - 1 / τ ^ 2) := mul_pos hc (by linarith)
+  have hle : Fb ≤ Fb / c := by
+    rw [le_div_iff₀ hc]
+    nlinarith
+  refine ⟨hFe, ⟨?_, ?_⟩, ?_⟩
+  · rw [invented_one_dim_iff, not_lt]
+    have h1 : c * (Fb - 1 / τ ^ 2) ≤ Fb := by nlinarith
+    linarith
+  · rw [lost_one_dim_iff, not_lt]
+    have e : c * (Fb - 1 / τ ^ 2) / c = Fb - 1 / τ ^ 2 := by field_simp
+    rw [e]
+    linarith
+  · rw [sigma_ratio_eq_sqrt hFe hFb]
+    have e : 1 / Real.sqrt c = Real.sqrt (1 / c) := by
+      rw [one_div, one_div, Real.sqrt_inv]
+    rw [e]
+    apply Real.sqrt_lt_sqrt (by positivity)
+    rw [lt_div_iff₀ hFe]
+    have e2 : 1 / c * (c * (Fb - 1 / τ ^ 2)) = Fb - 1 / τ ^ 2 := by field_simp
+    rw [e2]
+    linarith
+
+/-- At the pre-registered constants and `τ²·F_box > 1`, the emulator with
+`F_emu = 0.64·(F_box − 1/(ln 1.5)²)` is neither INVENTED nor LOST and has
+`σ_emu/σ_box > 1.25`. -/
+theorem sigma_ratio_gt_at_boundary_pre {Fb : ℝ} (hT : 1 < τPre ^ 2 * Fb) :
+    0 < cPre * (Fb - 1 / τPre ^ 2) ∧
+      (¬ Invented cPre τPre (fun x : ℝ => cPre * (Fb - 1 / τPre ^ 2) * x ^ 2)
+          (fun x : ℝ => Fb * x ^ 2) ∧
+        ¬ Lost cPre τPre (fun x : ℝ => cPre * (Fb - 1 / τPre ^ 2) * x ^ 2)
+          (fun x : ℝ => Fb * x ^ 2)) ∧
+      5 / 4 < (1 / Real.sqrt (cPre * (Fb - 1 / τPre ^ 2))) / (1 / Real.sqrt Fb) := by
+  have e : (1 : ℝ) / (4 / 5) = 5 / 4 := by norm_num
+  have h := sigma_ratio_gt_at_boundary cPre_pos cPre_lt_one.le τPre_pos hT
+  rwa [sqrt_cPre, e] at h
+
 end Tight
+
+/-! ### T4(d) in any dimension: one threshold for every direction -/
+
+section TightDirectional
+
+/-- **T4(d) (the tight regime in any dimension, directional form).** Let `0 < c`, `τ ≠ 0` and
+`ε > 0`. There is a threshold `F₀ > 0`, depending only on `c`, `τ`, `ε`, such that for every
+normed space `V`, every pair of forms on `V` and every unit direction `x` along which the box
+holds at least `F₀` of information (`qb x ≥ F₀`): if the pair is neither INVENTED nor LOST
+then `qe x > 0` and
+
+`√c − ε < σ_emu(x)/σ_box(x) < 1/√c + ε`,
+
+where `σ_emu(x)/σ_box(x) = (1/√(qe x))/(1/√(qb x))` is the ratio of conditional `σ` along `x`.
+With `not_flagged_of_sandwich` (ratio in `[√c, 1/√c]` in every direction implies pass) this is
+the reading, in any dimension, of
+
+Pre-registration: "Where the box constrains tightly, the I/τ² term is negligible and the rule
+is σ_emu/σ_box ∈ [0.8, 1.25]." -/
+theorem tight_regime_directional.{u} {c τ : ℝ} (hc : 0 < c) (hτ : τ ≠ 0) {ε : ℝ}
+    (hε : 0 < ε) :
+    ∃ F₀ : ℝ, 0 < F₀ ∧ ∀ (V : Type u) [NormedAddCommGroup V] (qe qb : V → ℝ) (x : V),
+      ‖x‖ = 1 → F₀ ≤ qb x → ¬ Invented c τ qe qb → ¬ Lost c τ qe qb →
+        0 < qe x ∧ Real.sqrt c - ε < (1 / Real.sqrt (qe x)) / (1 / Real.sqrt (qb x)) ∧
+          (1 / Real.sqrt (qe x)) / (1 / Real.sqrt (qb x)) < 1 / Real.sqrt c + ε := by
+  obtain ⟨a, ha⟩ := eventually_atTop.mp (sigma_bounds_eventually hc hτ hε)
+  refine ⟨max a 1, lt_of_lt_of_le one_pos (le_max_right a 1), ?_⟩
+  intro V _ qe qb x hx hF hI hL
+  obtain ⟨-, a3, a1, a2⟩ := ha (qb x) (le_trans (le_max_left a 1) hF)
+  obtain ⟨b0, b1, b2⟩ := sigma_ratio_bounds_of_not_flagged hc hx a3 hI hL
+  exact ⟨b0, lt_of_lt_of_le a1 b1, lt_of_le_of_lt b2 a2⟩
+
+/-- T4(d) in any dimension at the pre-registered constants `c = 0.64`, `τ = ln 1.5`: for every
+`ε > 0` there is `F₀ > 0` such that, in any normed space and along any unit direction `x` with
+`qb x ≥ F₀`, a pair that is neither INVENTED nor LOST has `qe x > 0` and
+`0.8 − ε < σ_emu(x)/σ_box(x) < 1.25 + ε`. -/
+theorem tight_regime_directional_pre.{u} {ε : ℝ} (hε : 0 < ε) :
+    ∃ F₀ : ℝ, 0 < F₀ ∧ ∀ (V : Type u) [NormedAddCommGroup V] (qe qb : V → ℝ) (x : V),
+      ‖x‖ = 1 → F₀ ≤ qb x → ¬ Invented cPre τPre qe qb → ¬ Lost cPre τPre qe qb →
+        0 < qe x ∧ 4 / 5 - ε < (1 / Real.sqrt (qe x)) / (1 / Real.sqrt (qb x)) ∧
+          (1 / Real.sqrt (qe x)) / (1 / Real.sqrt (qb x)) < 5 / 4 + ε := by
+  have e : (1 : ℝ) / (4 / 5) = 5 / 4 := by norm_num
+  have h := tight_regime_directional.{u} cPre_pos τPre_pos.ne' hε
+  rw [sqrt_cPre, e] at h
+  exact h
+
+-- Non-vacuity of the directional form: Euclidean `ℝ³`, pre-registered constants, `ε = 1/100`.
+example : ∃ F₀ : ℝ, 0 < F₀ ∧
+    ∀ (qe qb : EuclideanSpace ℝ (Fin 3) → ℝ) (x : EuclideanSpace ℝ (Fin 3)),
+      ‖x‖ = 1 → F₀ ≤ qb x → ¬ Invented cPre τPre qe qb → ¬ Lost cPre τPre qe qb →
+        0 < qe x ∧ 4 / 5 - 1 / 100 < (1 / Real.sqrt (qe x)) / (1 / Real.sqrt (qb x)) ∧
+          (1 / Real.sqrt (qe x)) / (1 / Real.sqrt (qb x)) < 5 / 4 + 1 / 100 := by
+  obtain ⟨F₀, h0, h⟩ := tight_regime_directional_pre.{0} (ε := 1 / 100) (by norm_num)
+  exact ⟨F₀, h0, fun qe qb x => h (EuclideanSpace ℝ (Fin 3)) qe qb x⟩
+
+end TightDirectional
 
 /-! ## T4(e): the reported statistic `E_F` is conservative -/
 
@@ -1227,14 +1629,16 @@ every `x`
 `qe x + ‖x‖²/τ² ≤ (qb x + ‖x‖²/τ²)/c` and `qb x + ‖x‖²/τ² ≤ (qe x + ‖x‖²/τ²)/c`
 
 (all generalised eigenvalues of the pencil `(F_emu + I/τ², F_box + I/τ²)` lie in `[c, 1/c]`,
-which is `E_F ≤ ½·ln(1/c)`: see `fisherErrLe_half_log_inv_iff`), then the pair is neither
-INVENTED nor LOST. No hypothesis on `τ` or on the forms.
+which is `E_F ≤ ½·ln(1/c)`: see `fisherErrLe_half_log_inv_iff_explicit`), then the pair is
+neither INVENTED nor LOST. No hypothesis on `τ` or on the forms.
 
 Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
 eigenvalues of (F_emu + I/τ², F_box + I/τ²)." The theorem says that a reported
 `E_F ≤ ½·ln(1/c)` certifies P3; `c ≥ 1/2` cannot be weakened
 (`ratioLe_and_invented_of_lt_half`), and it covers the pre-registered `0.64` and both
-sensitivity rows `0.72` and `0.5`. -/
+sensitivity rows `0.72` and `0.5`.
+
+Changed vs target: nothing. -/
 theorem not_flagged_of_reg_ratio {c τ : ℝ} (hc : 1 / 2 ≤ c) {qe qb : V → ℝ}
     (h1 : ∀ x, qe x + ‖x‖ ^ 2 / τ ^ 2 ≤ (qb x + ‖x‖ ^ 2 / τ ^ 2) / c)
     (h2 : ∀ x, qb x + ‖x‖ ^ 2 / τ ^ 2 ≤ (qe x + ‖x‖ ^ 2 / τ ^ 2) / c) :
@@ -1269,11 +1673,31 @@ theorem exp_two_mul_half_log_inv {c : ℝ} (hc : 0 < c) :
     Real.exp_log (by positivity)]
 
 /-- `E_F ≤ ½·ln(1/c)` is the same as the two-sided ratio bound with `κ = 1/c` (for `c > 0`,
-`τ > 0`, nonnegative forms vanishing at `0`). This is the "that is" of the target T4(e). -/
+`τ > 0`, nonnegative forms vanishing at `0`). -/
 theorem fisherErrLe_half_log_inv_iff {c τ : ℝ} (hc : 0 < c) (hτ : 0 < τ) {qe qb : V → ℝ}
     (hqe : ∀ x, 0 ≤ qe x) (hqb : ∀ x, 0 ≤ qb x) (hqe0 : qe 0 = 0) (hqb0 : qb 0 = 0) :
     FisherErrLe τ qe qb (1 / 2 * Real.log (1 / c)) ↔ RatioLe τ (1 / c) qe qb := by
   rw [fisherErrLe_iff_ratioLe hτ hqe hqb hqe0 hqb0, exp_two_mul_half_log_inv hc]
+
+/-- `RatioLe τ (1/c)` written out is the pair of inequalities in the hypothesis of the target
+T4(e). No hypothesis on `c`, `τ` or the forms. -/
+theorem ratioLe_one_div_iff {c τ : ℝ} {qe qb : V → ℝ} :
+    RatioLe τ (1 / c) qe qb ↔
+      ∀ x, qe x + ‖x‖ ^ 2 / τ ^ 2 ≤ (qb x + ‖x‖ ^ 2 / τ ^ 2) / c ∧
+        qb x + ‖x‖ ^ 2 / τ ^ 2 ≤ (qe x + ‖x‖ ^ 2 / τ ^ 2) / c := by
+  have e : ∀ a : ℝ, 1 / c * a = a / c := fun a => by ring
+  simp only [RatioLe, regForm, e]
+
+/-- **The "that is" of the target T4(e).** For `c > 0`, `τ > 0` and nonnegative forms
+vanishing at `0`: `E_F ≤ ½·ln(1/c)` holds if and only if, for every `x`, both
+`qe x + ‖x‖²/τ² ≤ (qb x + ‖x‖²/τ²)/c` and `qb x + ‖x‖²/τ² ≤ (qe x + ‖x‖²/τ²)/c`. -/
+theorem fisherErrLe_half_log_inv_iff_explicit {c τ : ℝ} (hc : 0 < c) (hτ : 0 < τ)
+    {qe qb : V → ℝ} (hqe : ∀ x, 0 ≤ qe x) (hqb : ∀ x, 0 ≤ qb x) (hqe0 : qe 0 = 0)
+    (hqb0 : qb 0 = 0) :
+    FisherErrLe τ qe qb (1 / 2 * Real.log (1 / c)) ↔
+      ∀ x, qe x + ‖x‖ ^ 2 / τ ^ 2 ≤ (qb x + ‖x‖ ^ 2 / τ ^ 2) / c ∧
+        qb x + ‖x‖ ^ 2 / τ ^ 2 ≤ (qe x + ‖x‖ ^ 2 / τ ^ 2) / c := by
+  rw [fisherErrLe_half_log_inv_iff hc hτ hqe hqb hqe0 hqb0, ratioLe_one_div_iff]
 
 /-- **T4(e) (the reported statistic is conservative, `E_F` form).** Let `c ≥ 1/2`, `τ > 0`,
 and let `qe`, `qb` be nonnegative forms vanishing at `0` (true of Fisher forms). If the
@@ -1281,7 +1705,11 @@ reported Fisher error satisfies `E_F ≤ ½·ln(1/c)` then the pair is neither I
 
 Pre-registration: "Fisher error (reported): E_F(θ) = max |½ ln λ| over the generalised
 eigenvalues of (F_emu + I/τ², F_box + I/τ²)." Here `E_F ≤ t` is `FisherErrLe τ qe qb t` of
-`EmuGates.Basic` (a bound on `|½ ln|` of every generalised Rayleigh quotient). -/
+`EmuGates.Basic` (a bound on `|½ ln|` of every generalised Rayleigh quotient).
+
+Changed vs target: the `E_F` wording needs `τ > 0` and nonnegative forms vanishing at `0`, so
+that both regularised forms are positive away from `0` and the logarithm is genuine; the
+explicit form `not_flagged_of_reg_ratio` needs none of these. -/
 theorem not_flagged_of_fisherErrLe {c τ : ℝ} (hc : 1 / 2 ≤ c) (hτ : 0 < τ) {qe qb : V → ℝ}
     (hqe : ∀ x, 0 ≤ qe x) (hqb : ∀ x, 0 ≤ qb x) (hqe0 : qe 0 = 0) (hqb0 : qb 0 = 0)
     (h : FisherErrLe τ qe qb (1 / 2 * Real.log (1 / c))) :
@@ -1333,6 +1761,28 @@ end Conservative
 /-! ### T4(e): examples and sharpness -/
 
 section ConservativeSharp
+
+-- Non-vacuity of T4(e), explicit form, at the pre-registered constants: `F_emu = 5/4`,
+-- `F_box = 1`. Both hypotheses of `not_flagged_of_reg_ratio` are discharged directly.
+example : ¬ Invented cPre τPre (fun x : ℝ => 5 / 4 * x ^ 2) (fun x : ℝ => 1 * x ^ 2) ∧
+    ¬ Lost cPre τPre (fun x : ℝ => 5 / 4 * x ^ 2) (fun x : ℝ => 1 * x ^ 2) := by
+  have hs : 0 < 1 / τPre ^ 2 := by
+    have := τPre_pos
+    positivity
+  have hc : cPre = 16 / 25 := rfl
+  refine not_flagged_of_reg_ratio half_le_cPre (fun x => ?_) (fun x => ?_)
+  · have hx : 0 ≤ x ^ 2 := sq_nonneg x
+    have hm : 0 ≤ x ^ 2 * (1 / τPre ^ 2) := mul_nonneg hx hs.le
+    have e : x ^ 2 / τPre ^ 2 = x ^ 2 * (1 / τPre ^ 2) := by ring
+    simp only [Real.norm_eq_abs, sq_abs]
+    rw [hc, le_div_iff₀ (by norm_num), e]
+    nlinarith
+  · have hx : 0 ≤ x ^ 2 := sq_nonneg x
+    have hm : 0 ≤ x ^ 2 * (1 / τPre ^ 2) := mul_nonneg hx hs.le
+    have e : x ^ 2 / τPre ^ 2 = x ^ 2 * (1 / τPre ^ 2) := by ring
+    simp only [Real.norm_eq_abs, sq_abs]
+    rw [hc, le_div_iff₀ (by norm_num), e]
+    nlinarith
 
 -- Non-vacuity of T4(e), `RatioLe` form, at the pre-registered constants:
 -- `F_emu = 5/4`, `F_box = 1`.
@@ -1395,6 +1845,14 @@ theorem ratioLe_and_invented_of_lt_half {c τ : ℝ} (hc : 0 < c) (hc2 : c < 1 /
       linarith
   · rw [invented_one_dim_iff, e, zero_div, zero_add]
     nlinarith
+
+-- For instance at `c = 0.4` (just below the sensitivity row `0.5`) and `τ = ln 1.5`.
+example :
+    RatioLe τPre (1 / (2 / 5)) (fun x : ℝ => (1 / (2 / 5) - 1) / τPre ^ 2 * x ^ 2)
+        (fun x : ℝ => 0 * x ^ 2) ∧
+      Invented (2 / 5) τPre (fun x : ℝ => (1 / (2 / 5) - 1) / τPre ^ 2 * x ^ 2)
+        (fun x : ℝ => 0 * x ^ 2) :=
+  ratioLe_and_invented_of_lt_half (by norm_num) (by norm_num) τPre_pos
 
 /-- The same counterexample in `E_F` language: for `0 < c < 1/2` and `τ > 0` the pair has
 `E_F ≤ ½·ln(1/c)` and is INVENTED. -/
