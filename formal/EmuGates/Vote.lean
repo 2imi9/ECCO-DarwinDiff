@@ -70,7 +70,9 @@ theorem two_of_three_iff_cond (a b c : Bool) :
   cases a <;> cases b <;> cases c <;> decide
 
 /-- **T10 (free vote).** For Boolean legs `a b c`: if leg `c` passes, then at least 2 of the 3
-legs pass if and only if at least 1 of the other two legs `a`, `b` passes.
+legs pass if and only if at least 1 of the other two legs `a`, `b` passes. (The count on the
+left is pinned down by `count_true_eq_toNat_add` and `two_of_three_iff_majority`; the right
+side as a count is `two_of_three_iff_one_of_two`.)
 
 Claim T10: "For booleans, if one of three legs always passes, "at least 2 of 3" is equivalent
 to "at least 1 of the other two"." Project wording: "The per-AOI ≥2-of-3 rule is close to
@@ -153,7 +155,9 @@ theorem two_of_three_iff_majority_prop (P Q R : Prop) [Decidable P] [Decidable Q
   simp [or_assoc]
 
 /-- **T10 (free vote), propositional form.** For decidable propositions `P Q R`: if `R` holds,
-then at least two of `P, Q, R` hold if and only if `P ∨ Q`.
+then at least two of `P, Q, R` hold if and only if `P ∨ Q`. (The count on the left is pinned
+down by `count_decide_eq_ite_add` and `two_of_three_iff_majority_prop`; a count-free version is
+`majority_iff_or_prop`.)
 
 Claim T10: "For booleans, if one of three legs always passes, "at least 2 of 3" is equivalent
 to "at least 1 of the other two"." -/
@@ -190,7 +194,8 @@ example (S : Finset Seed) (p : Seed → Prop) [DecidablePred p] :
 /-! Data for the non-vacuity examples of this section: the 100 seeds `0, …, 99`; leg `a₀` =
 "the seed is even", leg `b₀` = "the seed is a multiple of 3", leg `c₀` = "the seed is not 2".
 So `c₀` passes on 99 of the 100 seeds and fails on seed 2 only, where `a₀` passes and `b₀`
-fails. These are local abbreviations for the displayed terms, not declarations. -/
+fails. These are section-local notations that expand to the displayed terms; they introduce no
+definitions and are used in `example`s only. -/
 
 local notation "S₀" => Finset.range 100
 local notation "a₀" => fun s : ℕ => decide (s % 2 = 0)
@@ -328,6 +333,12 @@ theorem card_two_of_three_robust_of_card_pass (S : Finset Seed) (a b c : Seed �
     Finset.filter_congr fun s _ => by rw [Bool.not_eq_true]
   rw [h'] at h
   omega
+
+/-- Non-vacuity (`m = 1`): for the example legs, `#S₀ = 100 ≤ 99 + 1`. -/
+example :
+    #{s ∈ S₀ | 2 ≤ [a₀ s, b₀ s, c₀ s].count true} ≤ #{s ∈ S₀ | (a₀ s || b₀ s) = true} ∧
+      #{s ∈ S₀ | (a₀ s || b₀ s) = true} ≤ #{s ∈ S₀ | 2 ≤ [a₀ s, b₀ s, c₀ s].count true} + 1 :=
+  card_two_of_three_robust_of_card_pass S₀ a₀ b₀ c₀ 1 (by decide)
 
 /-- **T10 (robustness, in the project's numbers).** With 100 seeds of which leg `c` passes on
 at least 99, the two counts differ by at most 1.
