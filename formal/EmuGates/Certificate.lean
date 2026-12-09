@@ -35,7 +35,8 @@ What is proved, for general `0 < c < 1` and `0 < τ` (the pre-registered instanc
   `not_lost_restrict`, `certificate_restrict`, `certificate_free`, `certificate_P3`).
   Restricting `J` and `E` to a subspace `S` cannot increase `‖E‖`, and restricting the two
   forms cannot create a flag, so the certificate survives the restriction to the free subspace
-  on which P3 is evaluated (`freeSubspace`, `freeSubspace_eq_span`).
+  on which P3 is evaluated (`freeSubspace`, `freeSubspace_eq_span`). The threshold stays sharp
+  on every subspace that contains a nonzero vector (`certificate_restrict_iff`).
 * A convenience beyond the target claim (`opNorm_le_sqrt_sum_sq_columns`,
   `certificate_of_columns`): on `ℝ^d` the hypothesis `‖E‖ ≤ δ` follows from a bound on the
   summed squared column norms of `E`.
@@ -690,6 +691,43 @@ theorem certificate_restrict_forms (S : Submodule ℝ V) {c τ δ : ℝ} (hc0 : 
   have h := certificate hc0 hc1 hτ J E hE hδ
   ⟨not_invented_restrict S h.1, not_lost_restrict S h.2⟩
 
+/-- Sharpness survives the restriction as well. On a subspace `S` that contains a nonzero
+vector, for every `δ` with `δ * τ > √(1 - c)` there are `J`, `E` on the whole space with
+`‖E‖ = δ` whose restrictions to `S` are INVENTED (the extremal pair of `extremal_gt`, which
+violates the rule in every nonzero direction). -/
+theorem exists_invented_restrict_of_gt (S : Submodule ℝ V) (hS : S ≠ ⊥) {c τ δ : ℝ}
+    (hc0 : 0 < c) (hc1 : c < 1) (hτ : 0 < τ) (hδ : Real.sqrt (1 - c) < δ * τ) :
+    ∃ J E : V →L[ℝ] V, ‖E‖ = δ ∧
+      Invented c τ (fisherForm ((J + E).comp S.subtypeL)) (fisherForm (J.comp S.subtypeL)) := by
+  obtain ⟨x, hxS, hx⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hS
+  have : Nontrivial V := ⟨⟨x, 0, hx⟩⟩
+  have hδ0 : 0 < δ := by
+    have h : 0 < δ * τ := lt_of_le_of_lt (Real.sqrt_nonneg _) hδ
+    exact pos_of_mul_pos_left h hτ.le
+  refine ⟨(δ * c / (1 - c)) • ContinuousLinearMap.id ℝ V, δ • ContinuousLinearMap.id ℝ V,
+    ?_, ⟨⟨x, hxS⟩, ?_⟩⟩
+  · rw [norm_smul_id, abs_of_pos hδ0]
+  · exact extremal_gt hc0 hc1 hτ hδ hx
+
+/-- The sharp threshold on a subspace: if `S` contains a nonzero vector, an error level `δ`
+certifies the restricted structure test on `S` for every `J` and every `E` with `‖E‖ ≤ δ` if
+and only if `δ * τ ≤ √(1 - c)`. -/
+theorem certificate_restrict_iff (S : Submodule ℝ V) (hS : S ≠ ⊥) {c τ δ : ℝ}
+    (hc0 : 0 < c) (hc1 : c < 1) (hτ : 0 < τ) :
+    (∀ J E : V →L[ℝ] V, ‖E‖ ≤ δ →
+        ¬ Invented c τ (fisherForm ((J + E).comp S.subtypeL))
+            (fisherForm (J.comp S.subtypeL)) ∧
+          ¬ Lost c τ (fisherForm ((J + E).comp S.subtypeL))
+            (fisherForm (J.comp S.subtypeL))) ↔
+      δ * τ ≤ Real.sqrt (1 - c) := by
+  constructor
+  · intro h
+    by_contra hlt
+    obtain ⟨J, E, hE, hI⟩ := exists_invented_restrict_of_gt S hS hc0 hc1 hτ (not_le.mp hlt)
+    exact (h J E hE.le).1 hI
+  · intro h J E hE
+    exact certificate_restrict S hc0 hc1 hτ J E hE h
+
 /-! ### The free subspace of P3 -/
 
 /-- The free subspace of `ℝ^d`: the vectors that vanish on every coordinate that sits at a
@@ -754,6 +792,16 @@ theorem freeSubspace_empty {d : ℕ} : freeSubspace (∅ : Set (Fin d)) = ⊤ :=
   ext x
   simp [mem_freeSubspace]
 
+/-- As soon as one coordinate is not at a bound, the free subspace contains a nonzero vector. -/
+theorem freeSubspace_ne_bot {d : ℕ} {atBound : Set (Fin d)} {i : Fin d} (hi : i ∉ atBound) :
+    freeSubspace atBound ≠ ⊥ := by
+  rw [Submodule.ne_bot_iff]
+  refine ⟨EuclideanSpace.single i (1 : ℝ), (single_mem_freeSubspace i).mpr hi, ?_⟩
+  intro h
+  have h1 : (EuclideanSpace.single i (1 : ℝ)) i = (0 : EuclideanSpace ℝ (Fin d)) i := by rw [h]
+  rw [PiLp.single_eq_same] at h1
+  exact one_ne_zero h1
+
 /-- **T2 (P3 on the free subspace).** For any set of coordinates at a bound, a Jacobian error
 with `‖E‖ ≤ δ` and `δ * τ ≤ √(1 - c)` gives neither INVENTED nor LOST on the subspace of
 coordinates not at a bound.
@@ -785,9 +833,28 @@ theorem certificate_P3 {d : ℕ} (atBound : Set (Fin d))
   certificate_free atBound cPre_pos cPre_lt_one τPre_pos J E le_rfl
     (by rw [sqrt_one_sub_cPre]; exact hE)
 
+/-- **T2 (P3 on the free subspace, pre-registered instance, explicit number).** With `c = 0.64`
+and `τ = ln 1.5`: if the Jacobian error at the emulator optimum has operator norm at most
+`1.479` then, whichever coordinates are at a bound, the pair is neither INVENTED nor LOST on
+the subspace of coordinates not at a bound.
+
+Pre-registration: "P3, same structure at û_emu: neither INVENTED nor LOST, on the subspace of
+coordinates not at a bound." -/
+theorem certificate_P3_numeric {d : ℕ} (atBound : Set (Fin d))
+    (J E : EuclideanSpace ℝ (Fin d) →L[ℝ] W) (hE : ‖E‖ ≤ 1.479) :
+    ¬ Invented cPre τPre (fisherForm ((J + E).comp (freeSubspace atBound).subtypeL))
+        (fisherForm (J.comp (freeSubspace atBound).subtypeL)) ∧
+      ¬ Lost cPre τPre (fisherForm ((J + E).comp (freeSubspace atBound).subtypeL))
+        (fisherForm (J.comp (freeSubspace atBound).subtypeL)) := by
+  refine certificate_free atBound cPre_pos cPre_lt_one τPre_pos J E hE ?_
+  rw [sqrt_one_sub_cPre]
+  have h := τPre_lt
+  norm_num at h ⊢
+  linarith
+
 /-- Non-vacuity of `certificate_P3` in `ℝ²` with coordinate `1` at a bound: any box Jacobian
 `J`, the identity as error (`‖id‖ * ln 1.5 ≤ 3/5`). The free subspace is not trivial: it
-contains `e_0` and not `e_1` (the two examples after the next). -/
+contains `e_0` and not `e_1` (membership examples below). -/
 example (J : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2)) :
     ¬ Invented cPre τPre
         (fisherForm ((J + ContinuousLinearMap.id ℝ (EuclideanSpace ℝ (Fin 2))).comp
@@ -834,6 +901,20 @@ example : EuclideanSpace.single (1 : Fin 2) (1 : ℝ) ∉ freeSubspace ({1} : Se
 example (E : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 3)) :
     ‖E.comp (freeSubspace {1}).subtypeL‖ ≤ ‖E‖ :=
   opNorm_comp_subtypeL_le _ E
+
+/-- Sharpness of the P3 certificate at the pre-registered constants: in `ℝ²` with coordinate
+`1` at a bound, a Jacobian error of operator norm `1.48` can be flagged INVENTED on the free
+subspace, while `1.479` cannot (`certificate_P3_numeric`). -/
+example :
+    ∃ J E : EuclideanSpace ℝ (Fin 2) →L[ℝ] EuclideanSpace ℝ (Fin 2), ‖E‖ = 1.48 ∧
+      Invented cPre τPre (fisherForm ((J + E).comp (freeSubspace {1}).subtypeL))
+        (fisherForm (J.comp (freeSubspace {1}).subtypeL)) := by
+  refine exists_invented_restrict_of_gt _ (freeSubspace_ne_bot (i := 0) (by simp))
+    cPre_pos cPre_lt_one τPre_pos ?_
+  rw [sqrt_one_sub_cPre]
+  have h := τPre_gt
+  norm_num at h ⊢
+  linarith
 
 end Restrict
 
