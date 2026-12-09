@@ -8,8 +8,8 @@ Gate G-d of the pre-registration asks two things of every box / emulator pair:
 > at a bound.
 > G-d: at least k of 60 pairs pass P1 and P3, in each of the five gated families.
 
-This file proves that the two criteria are logically independent, so that G-d needs both, by
-two explicit box / emulator pairs.
+This file proves that neither criterion implies the other, so that G-d genuinely needs both.
+Each direction is shown by an explicit box / emulator pair.
 
 * **T5(i): P3 passes while P1 fails** (`p3_pass_p1_fail`, `p3_not_imp_p1`).
   On `ℝ`, box `r u = k·u`, emulator `r̃ u = k·(u − a)` with `k > 0`. Both maps have derivative
@@ -25,6 +25,10 @@ two explicit box / emulator pairs.
   along `e₂`, an exact null of the box, as soon as `M > 1/τ`. Moreover `‖r̃ u − r u‖ ≤ η` for
   every `u`: the forward error is as small as one likes and the flag does not depend on it.
 
+Complements: `p1_fail_iff` and `invented_jac2_iff` (the two conditions are sharp),
+`p3_not_imp_p1_threshold` (any P1 threshold), `not_lost_jac2` (pair (ii) is never LOST),
+`p1_pass_p3_fail_every_optimum` (pair (ii) at every choice of its non-unique optima).
+
 How the pre-registered words are read here.
 
 * P1 passes iff `p1Excess r ûe ûb ≤ 1/4`, where `r` is the BOX residual.
@@ -32,8 +36,8 @@ How the pre-registered words are read here.
   `¬ Invented c τ (fisherForm Je) (fisherForm J) ∧ ¬ Lost c τ (fisherForm Je) (fisherForm J)`,
   where `Je` and `J` are the Fréchet derivatives of the emulator and box residuals at `û_emu`.
 * An optimum is a global minimiser of the corresponding `χ²` (`chiSq`). Every optimum exhibited
-  here lies strictly inside the parameter box, so no coordinate is at a bound and the
-  "subspace of coordinates not at a bound" is the whole space.
+  in the headline theorems lies strictly inside the parameter box, so no coordinate is at a
+  bound and the "subspace of coordinates not at a bound" is the whole space.
 
 Scope. These are statements about the gate design. They say nothing about whether any real
 emulator passes or fails either criterion.
@@ -246,9 +250,10 @@ theorem exists_stiffness_offset_in_box {τ : ℝ} (hτ : 0 < τ) :
 The emulator differs from the box by the constant whitened output offset `−k·a`
 (`rEmu1_sub_rBox1`), which a comparison of Jacobians cannot see. Here `σ_box = 1/k`, so the
 hypothesis `|a| > 1/(2k)` says that the emulator's answer is more than `0.5 σ_box` away from
-the box's; by `p1_fail_iff` it is sharp. The width `τ` is unrestricted because the allowance
-`I/τ²` only loosens the rule. By `exists_stiffness_offset_in_box` the hypotheses can be met
-with `|a| < τ` for every `τ > 0`, i.e. with `û_emu` strictly inside the parameter box.
+the box's; by `p1_fail_iff` it is sharp. The width `τ` is unrestricted: the proof only uses
+that the allowance `‖x‖²/τ²` is nonnegative. By `exists_stiffness_offset_in_box` the hypotheses
+can be met with `|a| < τ` for every `τ > 0`, i.e. with `û_emu` strictly inside the parameter
+box.
 
 Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25." and
 "P3, same structure at û_emu: neither INVENTED nor LOST". -/
@@ -290,14 +295,26 @@ example : |(1 / 4 : ℝ)| < τPre := by
   rw [abs_of_pos (by norm_num)]
   linarith [one_third_lt_τPre]
 
+-- The hypotheses are also met on the edge of the parameter box, `a = τ`, `k = 1/τ`. There the
+-- only coordinate is at a bound, so the pre-registered P3 has an empty free subspace; the
+-- theorem shows that the full-space rule raises no flag either.
+example {τ : ℝ} (hτ : 0 < τ) :=
+  p3_pass_p1_fail (c := cPre) (τ := τ) (k := 1 / τ) (a := τ) cPre_pos cPre_lt_one.le
+    (by positivity)
+    (by
+      have h : 1 / (2 * (1 / τ)) = τ / 2 := by
+        field_simp
+      rw [abs_of_pos hτ, h]
+      linarith)
+
 /-- **T5(i) (P3 does not imply P1), any P1 threshold.** For every structural factor
 `0 < c ≤ 1`, every range width `τ > 0` and every P1 threshold `δ` there is a box / emulator
 pair on `ℝ` such that
 
 * both optima lie strictly inside the parameter box `|u| ≤ τ` (so no coordinate is at a bound),
   and each is the unique global minimiser of its misfit;
-* P3 passes at `û_emu`: neither INVENTED nor LOST between the Fisher forms of the emulator
-  and box Jacobians at `û_emu`;
+* the Jacobians of the box and of the emulator at `û_emu` coincide, and P3 passes at `û_emu`:
+  neither INVENTED nor LOST between their Fisher forms;
 * P1 fails at threshold `δ`: `χ²_box(û_emu) − χ²_box(û_box) > δ`.
 
 The pair is `rBox1 k`, `rEmu1 k a` with `a = τ/2` and `k = 2(|δ| + 1)/τ`, for which the excess
@@ -314,8 +331,8 @@ theorem p3_not_imp_p1_threshold {c τ : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (hτ :
       ((∀ u, chiSq r uBox ≤ chiSq r u) ∧ ∀ u, chiSq r u ≤ chiSq r uBox → u = uBox) ∧
       -- `uEmu` is the unique global minimiser of the emulator misfit
       ((∀ u, chiSq re uEmu ≤ chiSq re u) ∧ ∀ u, chiSq re u ≤ chiSq re uEmu → u = uEmu) ∧
-      -- `J`, `Je` are the Jacobians of the box and of the emulator at `û_emu`
-      (HasFDerivAt r J uEmu ∧ HasFDerivAt re Je uEmu) ∧
+      -- `J`, `Je` are the Jacobians of the box and of the emulator at `û_emu`; they coincide
+      (HasFDerivAt r J uEmu ∧ HasFDerivAt re Je uEmu ∧ Je = J) ∧
       -- P3 passes: neither INVENTED nor LOST
       (¬ Invented c τ (fisherForm Je) (fisherForm J) ∧
         ¬ Lost c τ (fisherForm Je) (fisherForm J)) ∧
@@ -329,7 +346,7 @@ theorem p3_not_imp_p1_threshold {c τ : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (hτ :
     jac1 (2 * (|δ| + 1) / τ), jac1 (2 * (|δ| + 1) / τ), 0, τ / 2, ⟨?_, ?_⟩,
     ⟨rBox1_min _, fun _ h => rBox1_min_unique hk.ne' h⟩,
     ⟨rEmu1_min _ _, fun _ h => rEmu1_min_unique hk.ne' h⟩,
-    ⟨hasFDerivAt_rBox1 _ _, hasFDerivAt_rEmu1 _ _ _⟩,
+    ⟨hasFDerivAt_rBox1 _ _, hasFDerivAt_rEmu1 _ _ _, rfl⟩,
     ⟨not_invented_self hc hc1 τ (fisherForm_nonneg _),
       not_lost_self hc hc1 τ (fisherForm_nonneg _)⟩, ?_⟩
   · rw [abs_zero]
@@ -344,12 +361,12 @@ width `τ > 0` there is a box / emulator pair on `ℝ` such that
 
 * both optima lie strictly inside the parameter box `|u| ≤ τ` (so no coordinate is at a bound),
   and each is the unique global minimiser of its misfit;
-* P3 passes at `û_emu`: neither INVENTED nor LOST between the Fisher forms of the emulator
-  and box Jacobians at `û_emu`;
+* the Jacobians of the box and of the emulator at `û_emu` coincide, and P3 passes at `û_emu`:
+  neither INVENTED nor LOST between their Fisher forms;
 * P1 fails: `χ²_box(û_emu) − χ²_box(û_box) > 1/4`.
 
-So P3 alone does not give P1. This is `p3_not_imp_p1_threshold` at `δ = 1/4`; the explicit pair
-is described in `p3_pass_p1_fail`.
+So P3 alone does not give P1, not even with identical Jacobians. This is
+`p3_not_imp_p1_threshold` at `δ = 1/4`; the explicit pair is described in `p3_pass_p1_fail`.
 
 Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25.",
 "P3, same structure at û_emu: neither INVENTED nor LOST" and
@@ -362,8 +379,8 @@ theorem p3_not_imp_p1 {c τ : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (hτ : 0 < τ) :
       ((∀ u, chiSq r uBox ≤ chiSq r u) ∧ ∀ u, chiSq r u ≤ chiSq r uBox → u = uBox) ∧
       -- `uEmu` is the unique global minimiser of the emulator misfit
       ((∀ u, chiSq re uEmu ≤ chiSq re u) ∧ ∀ u, chiSq re u ≤ chiSq re uEmu → u = uEmu) ∧
-      -- `J`, `Je` are the Jacobians of the box and of the emulator at `û_emu`
-      (HasFDerivAt r J uEmu ∧ HasFDerivAt re Je uEmu) ∧
+      -- `J`, `Je` are the Jacobians of the box and of the emulator at `û_emu`; they coincide
+      (HasFDerivAt r J uEmu ∧ HasFDerivAt re Je uEmu ∧ Je = J) ∧
       -- P3 passes: neither INVENTED nor LOST
       (¬ Invented c τ (fisherForm Je) (fisherForm J) ∧
         ¬ Lost c τ (fisherForm Je) (fisherForm J)) ∧
@@ -372,6 +389,7 @@ theorem p3_not_imp_p1 {c τ : ℝ} (hc : 0 < c) (hc1 : c ≤ 1) (hτ : 0 < τ) :
   p3_not_imp_p1_threshold hc hc1 hτ (1 / 4)
 
 /-- **T5(i), pre-registered instance** (`c = 0.64`, `τ = ln 1.5`): P3 does not imply P1.
+The statement is `p3_not_imp_p1` at `c = cPre`, `τ = τPre`.
 
 Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64". -/
 theorem p3_not_imp_p1_pre :
@@ -379,7 +397,7 @@ theorem p3_not_imp_p1_pre :
       (|uBox| < τPre ∧ |uEmu| < τPre) ∧
       ((∀ u, chiSq r uBox ≤ chiSq r u) ∧ ∀ u, chiSq r u ≤ chiSq r uBox → u = uBox) ∧
       ((∀ u, chiSq re uEmu ≤ chiSq re u) ∧ ∀ u, chiSq re u ≤ chiSq re uEmu → u = uEmu) ∧
-      (HasFDerivAt r J uEmu ∧ HasFDerivAt re Je uEmu) ∧
+      (HasFDerivAt r J uEmu ∧ HasFDerivAt re Je uEmu ∧ Je = J) ∧
       (¬ Invented cPre τPre (fisherForm Je) (fisherForm J) ∧
         ¬ Lost cPre τPre (fisherForm Je) (fisherForm J)) ∧
       1 / 4 < p1Excess r uEmu uBox :=
@@ -399,11 +417,12 @@ end OneDim
 section TwoDim
 
 /-- `ℝ²` with the Euclidean norm. Coordinates are `u 0` (written `u₁` in the comments) and
-`u 1` (written `u₂`). -/
+`u 1` (written `u₂`); `e₂` in the comments is the second basis vector
+`EuclideanSpace.single 1 1`. -/
 abbrev E2 : Type := EuclideanSpace ℝ (Fin 2)
 
 /-- Box residual of example (ii): `r (u₁, u₂) = (k·u₁, 0)`. The direction `u₂` is an exact
-null of the box. -/
+null of the box (`rBox2_eq_of_fst_eq`). -/
 def rBox2 (k : ℝ) : E2 → E2 := fun u => !₂[k * u 0, 0]
 
 /-- Emulator residual of example (ii): `r̃ (u₁, u₂) = (k·u₁, η·sin (M·u₂/η))`, the box
@@ -494,6 +513,11 @@ theorem rEmu2_zero (k η M : ℝ) : rEmu2 k η M 0 = 0 := by
   ext i
   fin_cases i <;> simp [rEmu2]
 
+/-- The direction `u₂` is an exact null of the box of example (ii): the box residual does not
+depend on `u₂` at all. -/
+theorem rBox2_eq_of_fst_eq (k : ℝ) {u v : E2} (h : u 0 = v 0) : rBox2 k u = rBox2 k v := by
+  simp only [rBox2, h]
+
 /-- The box misfit of example (ii) is `χ²(u) = k²u₁²`. -/
 theorem chiSq_rBox2 (k : ℝ) (u : E2) : chiSq (rBox2 k) u = k ^ 2 * u 0 ^ 2 := by
   simp only [chiSq, rBox2]
@@ -543,6 +567,18 @@ theorem single_one_zero : (EuclideanSpace.single (1 : Fin 2) (1 : ℝ) : E2) 0 =
 theorem single_one_one : (EuclideanSpace.single (1 : Fin 2) (1 : ℝ) : E2) 1 = 1 := by
   simp
 
+/-- The second basis vector `e₂` is a unit vector. -/
+theorem norm_e2 : ‖(EuclideanSpace.single (1 : Fin 2) (1 : ℝ) : E2)‖ = 1 := by
+  simp
+
+/-- Along `e₂` the form `diag(k², m²)` holds information `m²`. In particular the box form
+`diag(k², 0)` holds none there (`σ_box` infinite along `e₂`), and the emulator's conditional
+`σ` along `e₂` is `1/|M|`. -/
+theorem fisherForm_jac2_e2 (k m : ℝ) :
+    fisherForm (jac2 k m) (EuclideanSpace.single (1 : Fin 2) (1 : ℝ)) = m ^ 2 := by
+  rw [fisherForm_jac2, single_one_zero, single_one_one]
+  ring
+
 /-- The emulator form `diag(k², m²)` is INVENTED against the box form `diag(k², 0)` as soon as
 `|m| > 1/τ`. The witness is the second basis vector `e₂`: there the emulator holds information
 `m²`, the box holds none, and the allowance is `1/τ²`.
@@ -556,11 +592,11 @@ theorem invented_jac2 {c τ : ℝ} (_hc : 0 < c) (hτ : 0 < τ) {m : ℝ} (hm : 
     rw [← sq_abs m]
     exact pow_lt_pow_left₀ hm h0.le two_ne_zero
   refine ⟨EuclideanSpace.single 1 1, ?_⟩
-  rw [fisherForm_jac2, fisherForm_jac2, norm_sq_E2, single_one_zero, single_one_one]
-  have h2 : (k ^ 2 * 0 ^ 2 + 0 ^ 2 * 1 ^ 2) / c + ((0 : ℝ) ^ 2 + 1 ^ 2) / τ ^ 2 = (1 / τ) ^ 2 := by
+  rw [fisherForm_jac2_e2, fisherForm_jac2_e2, norm_e2]
+  have h2 : (0 : ℝ) ^ 2 / c + 1 ^ 2 / τ ^ 2 = (1 / τ) ^ 2 := by
     ring
   rw [h2]
-  linarith
+  exact h1
 
 /-- Sharpness: for `0 < c ≤ 1` and `τ > 0`, the emulator form `diag(k², m²)` is INVENTED
 against the box form `diag(k², 0)` exactly when `|m| > 1/τ`, i.e. exactly when the emulator's
@@ -648,14 +684,15 @@ example :=
 `τ > 0` and every tolerance `η > 0` there is a box / emulator pair on Euclidean `ℝ²` such that
 
 * both optima lie strictly inside the parameter box `|u_j| ≤ τ` (so no coordinate is at a
-  bound), and each is a global minimiser of its misfit;
+  bound), each is a global minimiser of its misfit, and they coincide: `û_emu = û_box`;
 * P1 passes: `χ²_box(û_emu) − χ²_box(û_box) = 0 ≤ 1/4`;
 * P3 fails at `û_emu`: the emulator is INVENTED against the box, between the Fisher forms of
   the two Jacobians at `û_emu`;
 * the whitened forward error of the emulator is at most `η` at every `u`.
 
-So P1 alone does not give P3, not even together with an arbitrarily small uniform forward
-error. The pair is `rBox2 1`, `rEmu2 1 η (2/τ)` of `p1_pass_p3_fail`, with both optima at `0`.
+So P1 alone does not give P3, not even with identical answers and an arbitrarily small uniform
+forward error. The pair is `rBox2 1`, `rEmu2 1 η (2/τ)` of `p1_pass_p3_fail`, with both optima
+at `0`.
 
 Changed vs target: the hypothesis `0 < c` is added (see `p1_pass_p3_fail`).
 
@@ -667,8 +704,8 @@ theorem p1_not_imp_p3 {c τ η : ℝ} (hc : 0 < c) (hτ : 0 < τ) (hη : 0 < η)
     ∃ (r re : E2 → E2) (J Je : E2 →L[ℝ] E2) (uBox uEmu : E2),
       -- both optima lie strictly inside the parameter box `|u_j| ≤ τ`
       ((∀ i, |uBox i| < τ) ∧ ∀ i, |uEmu i| < τ) ∧
-      -- `uBox`, `uEmu` are global minimisers of the box / emulator misfit
-      ((∀ u, chiSq r uBox ≤ chiSq r u) ∧ ∀ u, chiSq re uEmu ≤ chiSq re u) ∧
+      -- `uBox`, `uEmu` are global minimisers of the box / emulator misfit; they coincide
+      ((∀ u, chiSq r uBox ≤ chiSq r u) ∧ (∀ u, chiSq re uEmu ≤ chiSq re u) ∧ uEmu = uBox) ∧
       -- `J`, `Je` are the Jacobians of the box and of the emulator at `û_emu`
       (HasFDerivAt r J uEmu ∧ HasFDerivAt re Je uEmu) ∧
       -- P1 passes: the excess is `0`
@@ -680,18 +717,18 @@ theorem p1_not_imp_p3 {c τ η : ℝ} (hc : 0 < c) (hτ : 0 < τ) (hη : 0 < η)
   have hM : 1 / τ < 2 / τ := by
     rw [div_lt_div_iff_of_pos_right hτ]
     norm_num
-  obtain ⟨h1, h2, h3, h4, h5⟩ := p1_pass_p3_fail (k := 1) hc hτ hη hM
+  obtain ⟨⟨h1, h1'⟩, h2, h3, h4, h5⟩ := p1_pass_p3_fail (k := 1) hc hτ hη hM
   exact ⟨rBox2 1, rEmu2 1 η (2 / τ), jac2 1 0, jac2 1 (2 / τ), 0, 0,
-    ⟨fun i => by simpa using hτ, fun i => by simpa using hτ⟩, h1, h2, h3, h4, h5⟩
+    ⟨fun i => by simpa using hτ, fun i => by simpa using hτ⟩, ⟨h1, h1', rfl⟩, h2, h3, h4, h5⟩
 
 /-- **T5(ii), pre-registered instance** (`c = 0.64`, `τ = ln 1.5`): P1 does not imply P3, for
-every forward tolerance `η > 0`.
+every forward tolerance `η > 0`. The statement is `p1_not_imp_p3` at `c = cPre`, `τ = τPre`.
 
 Pre-registration: "Thresholds: σ_f = τ = ln 1.5; structural factor 0.64". -/
 theorem p1_not_imp_p3_pre {η : ℝ} (hη : 0 < η) :
     ∃ (r re : E2 → E2) (J Je : E2 →L[ℝ] E2) (uBox uEmu : E2),
       ((∀ i, |uBox i| < τPre) ∧ ∀ i, |uEmu i| < τPre) ∧
-      ((∀ u, chiSq r uBox ≤ chiSq r u) ∧ ∀ u, chiSq re uEmu ≤ chiSq re u) ∧
+      ((∀ u, chiSq r uBox ≤ chiSq r u) ∧ (∀ u, chiSq re uEmu ≤ chiSq re u) ∧ uEmu = uBox) ∧
       (HasFDerivAt r J uEmu ∧ HasFDerivAt re Je uEmu) ∧
       (p1Excess r uEmu uBox = 0 ∧ p1Excess r uEmu uBox ≤ 1 / 4) ∧
       Invented cPre τPre (fisherForm Je) (fisherForm J) ∧
