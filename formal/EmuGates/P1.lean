@@ -39,8 +39,15 @@ which `chiSq` is the sum of squared whitened residuals (`chiSq_eq_sum_sq`).
   accuracy level `η` guarantees P1 at box misfit level `a = √χ²_min` exactly when
   `4ηa + 4η² ≤ p`.
 * Extras that are not part of the claim: `norm_box_le_general`, `p1Excess_le_general`
-  (different accuracies at the two points, inexact emulator optimum) and `cond_iff_le_budget`,
-  `p1_of_le_budget` (the condition of T3 (d) solved for `η`).
+  (different accuracies at the two points, inexact emulator optimum); `p1Excess_le_of_norm_le`
+  (only an upper bound on `√χ²_min` is known); `cond_iff_le_budget`, `p1Excess_le_of_le_budget`,
+  `p1_of_le_budget` (the condition of T3 (d) solved for `η`); `eta_le_of_cond`,
+  `eta_le_of_certified` (the accuracy that is needed shrinks like `1/√χ²_min`).
+
+Each of these theorems is followed by an `example` that applies it to a concrete model with all
+hypotheses discharged, so none of them is vacuous. The models are defined once: A (`boxA`,
+`emuA`: one output, `χ²_min = 1`), B (`boxB`, `emuB`: one output, exact fit), V and W (`boxV`,
+`emuV`, `boxW`, `emuW`: four outputs).
 
 ## What is not proved
 
@@ -49,10 +56,15 @@ which `chiSq` is the sum of squared whitened residuals (`chiSq_eq_sum_sq`).
   distance between `û_emu` and `û_box` in parameter space and it says nothing about P3
   (INVENTED / LOST), the structural half of G-d. The middle sentence of the quotation (the
   "0.5σ contour in every direction" reading of the number `0.25`) is not formalised here.
+* The comparison `‖re û_emu‖ ≤ ‖re û_box‖` is a hypothesis. It holds when `û_emu` is a global
+  minimiser of the emulator's misfit on a set that contains `û_box` (`norm_le_of_minimiser`).
+  An optimiser that returns a local minimum, stops early, or minimises an objective with terms
+  other than the misfit need not satisfy it; `norm_box_le_general` then applies with the
+  shortfall entered as `δ`.
 * The accuracy that T3 needs is pointwise (at the two answers, or uniformly on the search set)
   and is measured in the norm of the whole whitened output vector, which is `√m` times the
-  per-output RMS error. An RMS error averaged over a test set of parameter points is a weaker
-  statement and is not enough.
+  per-output RMS error. An RMS error that is averaged over a test set of parameter points does
+  not imply the pointwise bound used here.
 -/
 import EmuGates.Basic
 
@@ -94,7 +106,132 @@ theorem chiSq_eq_sum_sq {m : ℕ} {U : Type*} (r : U → EuclideanSpace ℝ (Fin
     chiSq r u = ∑ i, r u i ^ 2 :=
   EuclideanSpace.real_norm_sq_eq (r u)
 
+/-- The parenthesis of the claim: "`‖r̃ û_emu‖ ≤ ‖r̃ û_box‖` (true when `û_emu` minimises the
+emulator's objective on `S`)". If `uEmu` minimises the emulator's misfit `chiSq re` on `S` and
+`uBox ∈ S`, then `‖re uEmu‖ ≤ ‖re uBox‖`. -/
+theorem norm_le_of_minimiser {U W : Type*} [NormedAddCommGroup W] {S : Set U} {re : U → W}
+    {uEmu uBox : U}
+    (hmin : ∀ u ∈ S, chiSq re uEmu ≤ chiSq re u) (hBox : uBox ∈ S) :
+    ‖re uEmu‖ ≤ ‖re uBox‖ :=
+  (chiSq_le_chiSq_iff re uEmu uBox).mp (hmin uBox hBox)
+
 end Helpers
+
+/-! ## Two concrete one-output models, used for the non-vacuity examples
+
+Search set `S = [−1, 1]` (`exS`).
+
+Model A (the box does not fit exactly). Box residual `1 + u²`, minimised on `S` at `û_box = 0`
+with `‖r û_box‖ = 1`, so `χ²_min = 1`. Emulator residual `1 + (u − 1/50)²`, minimised on `S` at
+`û_emu = 1/50`. Output error `|(u − 1/50)² − u²| = |−u/25 + 1/2500|`: at most `0.0404 ≤ 1/20`
+on `S`, and equal to `1/2500` at each of the two answers.
+
+Model B (exact fit). Box residual `u`, exact fit at `û_box = 0`. Emulator residual `u − 1/8`,
+minimised at `û_emu = 1/8`. Output error `1/8` everywhere. -/
+
+section Models
+
+/-- The search set of the concrete models: `S = [−1, 1]`. -/
+def exS : Set ℝ := Set.Icc (-1) 1
+
+/-- Model A, box residual `1 + u²`. -/
+def boxA : ℝ → ℝ := fun u => 1 + u ^ 2
+
+/-- Model A, emulator residual `1 + (u − 1/50)²`. -/
+def emuA : ℝ → ℝ := fun u => 1 + (u - 1 / 50) ^ 2
+
+/-- The box's answer `0` of models A, B, V, W lies in `S`. -/
+theorem mem_box : (0 : ℝ) ∈ exS := ⟨by norm_num, by norm_num⟩
+
+/-- Model A: the emulator's answer `1/50` lies in `S`. -/
+theorem memA_emu : (1 / 50 : ℝ) ∈ exS := ⟨by norm_num, by norm_num⟩
+
+/-- Model A: the output error is at most `η = 1/20` on all of `S`. -/
+theorem accA : ∀ u ∈ exS, ‖emuA u - boxA u‖ ≤ 1 / 20 := by
+  intro u hu
+  simp only [emuA, boxA]
+  rw [Real.norm_eq_abs, abs_le]
+  constructor <;> linarith [hu.1, hu.2]
+
+/-- Model A: at the emulator's answer the output error is only `1/2500`. -/
+theorem accA_emu : ‖emuA (1 / 50) - boxA (1 / 50)‖ ≤ 1 / 2500 := by
+  norm_num [emuA, boxA]
+
+/-- Model A: at the box's answer the output error is only `1/2500`. -/
+theorem accA_box : ‖emuA 0 - boxA 0‖ ≤ 1 / 2500 := by
+  norm_num [emuA, boxA]
+
+/-- Model A: `û_emu = 1/50` minimises the emulator's misfit on `S`. -/
+theorem minA_emu : ∀ u ∈ exS, chiSq emuA (1 / 50) ≤ chiSq emuA u := by
+  intro u _
+  rw [chiSq_le_chiSq_iff]
+  simp only [emuA, Real.norm_eq_abs]
+  rw [abs_of_nonneg (by positivity), abs_of_nonneg (by positivity)]
+  linarith [sq_nonneg (u - 1 / 50)]
+
+/-- Model A: `û_box = 0` minimises the box's misfit on `S`. -/
+theorem minA_box : ∀ u ∈ exS, chiSq boxA 0 ≤ chiSq boxA u := by
+  intro u _
+  rw [chiSq_le_chiSq_iff]
+  simp only [boxA, Real.norm_eq_abs]
+  rw [abs_of_nonneg (by positivity), abs_of_nonneg (by positivity)]
+  linarith [sq_nonneg u]
+
+/-- Model A: the emulator's misfit at its answer is no larger than at the box's answer. -/
+theorem optA : ‖emuA (1 / 50)‖ ≤ ‖emuA 0‖ :=
+  norm_le_of_minimiser minA_emu mem_box
+
+/-- Model A: `‖r û_box‖ = 1`; the box does not fit exactly. -/
+theorem normA_box : ‖boxA 0‖ = 1 := by
+  norm_num [boxA]
+
+/-- Model A: `χ²_min = 1`. -/
+theorem chiSqA_box : chiSq boxA 0 = 1 := by
+  rw [chiSq, normA_box]
+  norm_num
+
+/-- Model A with the uniform accuracy `η = 1/20`: the condition of T3 (d),
+`4·(1/20)·1 + 4·(1/20)² = 0.21 ≤ 0.25`. -/
+theorem condA : 4 * (1 / 20) * Real.sqrt (chiSq boxA 0) + 4 * (1 / 20) ^ 2 ≤ 1 / 4 := by
+  rw [sqrt_chiSq, normA_box]
+  norm_num
+
+/-- Model A with the two-point accuracy `η = 1/2500`: the condition of T3 (d) at the strict
+sensitivity row `p = 0.12 = 3/25`. -/
+theorem condA_row : 4 * (1 / 2500) * Real.sqrt (chiSq boxA 0) + 4 * (1 / 2500) ^ 2 ≤ 3 / 25 := by
+  rw [sqrt_chiSq, normA_box]
+  norm_num
+
+/-- Model B, box residual `u`. -/
+def boxB : ℝ → ℝ := fun u => u
+
+/-- Model B, emulator residual `u − 1/8`. -/
+def emuB : ℝ → ℝ := fun u => u - 1 / 8
+
+/-- Model B: the emulator's answer `1/8` lies in `S`. -/
+theorem memB_emu : (1 / 8 : ℝ) ∈ exS := ⟨by norm_num, by norm_num⟩
+
+/-- Model B: the output error is `1/8` everywhere on `S`. -/
+theorem accB : ∀ u ∈ exS, ‖emuB u - boxB u‖ ≤ 1 / 8 := by
+  intro u _
+  norm_num [emuB, boxB]
+
+/-- Model B: `û_emu = 1/8` minimises the emulator's misfit on `S` (the misfit is `0` there). -/
+theorem minB_emu : ∀ u ∈ exS, chiSq emuB (1 / 8) ≤ chiSq emuB u := by
+  intro u _
+  have h : chiSq emuB (1 / 8) = 0 := by simp [chiSq, emuB]
+  rw [h]
+  exact chiSq_nonneg _ _
+
+/-- Model B: the emulator's misfit at its answer is no larger than at the box's answer. -/
+theorem optB : ‖emuB (1 / 8)‖ ≤ ‖emuB 0‖ :=
+  norm_le_of_minimiser minB_emu mem_box
+
+/-- Model B: the box fits exactly at its own answer. -/
+theorem normB_box : ‖boxB 0‖ = 0 := by
+  simp [boxB]
+
+end Models
 
 /-! ## T3, pointwise form: hypotheses at the two answers only -/
 
@@ -104,7 +241,10 @@ section Pointwise
 The argument of T3 (a) with three separate error budgets: output error `ηe` at the emulator's
 answer, output error `ηb` at the box's answer, and an emulator optimum that is only `δ`-good,
 `‖re uEmu‖ ≤ ‖re uBox‖ + δ` (for instance an optimiser that stopped early). Then
-`‖r uEmu‖ ≤ ‖r uBox‖ + (ηe + ηb + δ)`. T3 (a) is the case `ηe = ηb = η`, `δ = 0`. -/
+`‖r uEmu‖ ≤ ‖r uBox‖ + (ηe + ηb + δ)`. T3 (a) is the case `ηe = ηb = η`, `δ = 0`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem norm_box_le_general {U W : Type*} [NormedAddCommGroup W] {r re : U → W}
     {uEmu uBox : U} {ηe ηb δ : ℝ}
     (haccEmu : ‖re uEmu - r uEmu‖ ≤ ηe) (haccBox : ‖re uBox - r uBox‖ ≤ ηb)
@@ -114,9 +254,18 @@ theorem norm_box_le_general {U W : Type*} [NormedAddCommGroup W] {r re : U → W
   have h2 : ‖re uBox‖ ≤ ‖r uBox‖ + ‖re uBox - r uBox‖ := norm_le_norm_add_norm_sub' _ _
   linarith
 
+-- Model B with an emulator "answer" `5/16` whose emulator misfit norm `3/16` is `δ = 1/16`
+-- above the emulator misfit norm `1/8` at the box's answer.
+example : ‖boxB (5 / 16)‖ ≤ ‖boxB 0‖ + (1 / 8 + 1 / 8 + 1 / 16) :=
+  norm_box_le_general (accB _ ⟨by norm_num, by norm_num⟩) (accB _ mem_box)
+    (by norm_num [emuB])
+
 /-- **T3 (general form of the excess bound; an extra that is not part of the claim).**
 With the three budgets of `norm_box_le_general` and `t = ηe + ηb + δ`, the P1 excess is at most
-`2·t·‖r uBox‖ + t²`. T3 (b) is the case `t = 2η`. -/
+`2·t·‖r uBox‖ + t²`. T3 (b) is the case `t = 2η`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1Excess_le_general {U W : Type*} [NormedAddCommGroup W] {r re : U → W}
     {uEmu uBox : U} {ηe ηb δ : ℝ}
     (haccEmu : ‖re uEmu - r uEmu‖ ≤ ηe) (haccBox : ‖re uBox - r uBox‖ ≤ ηb)
@@ -130,13 +279,11 @@ theorem p1Excess_le_general {U W : Type*} [NormedAddCommGroup W] {r re : U → W
   rw [p1Excess_eq]
   linarith
 
--- Non-vacuity of the general form: box residual `u`, emulator residual `u − 1/8`, box answer
--- `0`, and an emulator "answer" `5/16` whose emulator misfit norm `3/16` is `δ = 1/16` above
--- the emulator misfit norm `1/8` of the box's answer.
-example : ‖(5 / 16 : ℝ)‖ ≤ ‖(0 : ℝ)‖ + (1 / 8 + 1 / 8 + 1 / 16) :=
-  norm_box_le_general (r := fun u : ℝ => u) (re := fun u : ℝ => u - 1 / 8) (uEmu := 5 / 16)
-    (uBox := 0) (ηe := 1 / 8) (ηb := 1 / 8) (δ := 1 / 16)
-    (by norm_num) (by norm_num) (by norm_num)
+-- Model B, same late "answer" `5/16`.
+example : p1Excess boxB (5 / 16) 0
+    ≤ 2 * (1 / 8 + 1 / 8 + 1 / 16) * ‖boxB 0‖ + (1 / 8 + 1 / 8 + 1 / 16) ^ 2 :=
+  p1Excess_le_general (accB _ ⟨by norm_num, by norm_num⟩) (accB _ mem_box)
+    (by norm_num [emuB])
 
 /-- **T3 (a), pointwise form (the box misfit norm of the emulator's answer).**
 `r` is the box's whitened residual, `re` the emulator's, `uEmu` the emulator's answer and `uBox`
@@ -145,9 +292,9 @@ points (`haccEmu`, `haccBox`), and the emulator's own misfit at its answer is no
 misfit at the box's answer (`hopt`). Then, measured in the box,
 `‖r uEmu‖ ≤ ‖r uBox‖ + 2η`.
 
-Only the two points enter: no search set, no minimisation and no structure on the parameter
-space `U` are assumed, and `W` is an arbitrary normed group. `0 ≤ η` is not assumed; it follows
-from `haccEmu`. All three hypotheses can be checked directly in a run.
+Only the values of the two residuals at the two points enter: no search set, no minimisation
+and no structure on the parameter space `U` are assumed, and `W` is an arbitrary normed group.
+`0 ≤ η` is not assumed; it follows from `haccEmu`.
 
 Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
 evaluated in the box." -/
@@ -159,10 +306,9 @@ theorem norm_box_le {U W : Type*} [NormedAddCommGroup W] {r re : U → W} {uEmu 
   have h := norm_box_le_general haccEmu haccBox (δ := 0) (by linarith)
   linarith
 
--- Non-vacuity: box residual `u`, emulator residual `u − 1/8`, answers `1/8` and `0`, `η = 1/8`.
-example : ‖(1 / 8 : ℝ)‖ ≤ ‖(0 : ℝ)‖ + 2 * (1 / 8) :=
-  norm_box_le (r := fun u : ℝ => u) (re := fun u : ℝ => u - 1 / 8) (uEmu := 1 / 8) (uBox := 0)
-    (η := 1 / 8) (by norm_num) (by norm_num) (by norm_num)
+-- Model A with the two-point accuracy `η = 1/2500`.
+example : ‖boxA (1 / 50)‖ ≤ ‖boxA 0‖ + 2 * (1 / 2500) :=
+  norm_box_le accA_emu accA_box optA
 
 /-- **T3 (b), pointwise form (the P1 excess is controlled by the output error).**
 Under the hypotheses of T3 (a) the P1 excess, i.e. the box misfit of the emulator's answer
@@ -182,18 +328,15 @@ theorem p1Excess_le {U W : Type*} [NormedAddCommGroup W] {r re : U → W} {uEmu 
   rw [p1Excess_eq]
   linarith
 
--- Non-vacuity with a nonzero box misfit: box residual `1 + u²` (so `‖r û_box‖ = 1` at
--- `û_box = 0`), emulator residual `1 + (u − 1/10)²`, emulator answer `1/10`, `η = 1/100`.
-example : p1Excess (fun u : ℝ => 1 + u ^ 2) (1 / 10) 0
-    ≤ 4 * (1 / 100) * 1 + 4 * (1 / 100) ^ 2 := by
-  have h := p1Excess_le (r := fun u : ℝ => 1 + u ^ 2) (re := fun u : ℝ => 1 + (u - 1 / 10) ^ 2)
-    (uEmu := 1 / 10) (uBox := 0) (η := 1 / 100) (by norm_num) (by norm_num) (by norm_num)
-  have h1 : ‖(1 : ℝ) + 0 ^ 2‖ = 1 := by norm_num
-  rw [h1] at h
-  exact h
+-- Model A with the two-point accuracy `η = 1/2500`.
+example : p1Excess boxA (1 / 50) 0 ≤ 4 * (1 / 2500) * ‖boxA 0‖ + 4 * (1 / 2500) ^ 2 :=
+  p1Excess_le accA_emu accA_box optA
 
 /-- **T3 (b), written with `χ²_min`.** The bound of T3 (b) with `‖r uBox‖` written as
-`√χ²_box(û_box) = Real.sqrt (chiSq r uBox)`; the two are equal by `sqrt_chiSq`. -/
+`√χ²_box(û_box) = Real.sqrt (chiSq r uBox)`; the two are equal by `sqrt_chiSq`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1Excess_le_sqrt_chiSq {U W : Type*} [NormedAddCommGroup W] {r re : U → W}
     {uEmu uBox : U} {η : ℝ}
     (haccEmu : ‖re uEmu - r uEmu‖ ≤ η) (haccBox : ‖re uBox - r uBox‖ ≤ η)
@@ -202,13 +345,18 @@ theorem p1Excess_le_sqrt_chiSq {U W : Type*} [NormedAddCommGroup W] {r re : U �
   rw [sqrt_chiSq]
   exact p1Excess_le haccEmu haccBox hopt
 
+-- Model A with the two-point accuracy `η = 1/2500`.
+example : p1Excess boxA (1 / 50) 0
+    ≤ 4 * (1 / 2500) * Real.sqrt (chiSq boxA 0) + 4 * (1 / 2500) ^ 2 :=
+  p1Excess_le_sqrt_chiSq accA_emu accA_box optA
+
 /-- **T3 (d), pointwise form, any threshold `p`.**
 Under the hypotheses of T3 (a), if `4η·√χ²_min + 4η² ≤ p` with `χ²_min = χ²_box(û_box)`, then
 the P1 excess is at most `p`. The pre-registered threshold is `p = 1/4` (`p1_of_accuracy`); the
 sensitivity rows are `p = 0.12` and `p = 0.5`.
 
 Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
-evaluated in the box." and "Thresholds: ... P1 ≤ 0.25 (rows 0.12, 0.5)". -/
+evaluated in the box." and "Thresholds: ... P1 ≤ 0.25 (rows 0.12, 0.5); ...". -/
 theorem p1Excess_le_of_cond {U W : Type*} [NormedAddCommGroup W] {r re : U → W}
     {uEmu uBox : U} {η p : ℝ}
     (haccEmu : ‖re uEmu - r uEmu‖ ≤ η) (haccBox : ‖re uBox - r uBox‖ ≤ η)
@@ -216,6 +364,35 @@ theorem p1Excess_le_of_cond {U W : Type*} [NormedAddCommGroup W] {r re : U → W
     (hcond : 4 * η * Real.sqrt (chiSq r uBox) + 4 * η ^ 2 ≤ p) :
     p1Excess r uEmu uBox ≤ p :=
   (p1Excess_le_sqrt_chiSq haccEmu haccBox hopt).trans hcond
+
+-- The Lean thresholds `1/4`, `3/25`, `1/2` are the pre-registered `0.25` and its rows.
+example : (1 / 4 : ℝ) = 0.25 ∧ (3 / 25 : ℝ) = 0.12 ∧ (1 / 2 : ℝ) = 0.5 := by norm_num
+
+-- Model A with the two-point accuracy `η = 1/2500`, at the strict sensitivity row `p = 0.12`.
+example : p1Excess boxA (1 / 50) 0 ≤ 3 / 25 :=
+  p1Excess_le_of_cond accA_emu accA_box optA condA_row
+
+/-- **T3 (d), with an upper bound on the box misfit (an extra that is not part of the claim).**
+Under the hypotheses of T3 (a), if `‖r uBox‖ ≤ a` (an upper bound `a` on `√χ²_min` is enough;
+its exact value is not needed) and `4ηa + 4η² ≤ p`, then the P1 excess is at most `p`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
+theorem p1Excess_le_of_norm_le {U W : Type*} [NormedAddCommGroup W] {r re : U → W}
+    {uEmu uBox : U} {η a p : ℝ}
+    (haccEmu : ‖re uEmu - r uEmu‖ ≤ η) (haccBox : ‖re uBox - r uBox‖ ≤ η)
+    (hopt : ‖re uEmu‖ ≤ ‖re uBox‖) (hbox : ‖r uBox‖ ≤ a)
+    (hcond : 4 * η * a + 4 * η ^ 2 ≤ p) :
+    p1Excess r uEmu uBox ≤ p := by
+  have h := p1Excess_le haccEmu haccBox hopt
+  have hη0 : 0 ≤ η := (norm_nonneg _).trans haccEmu
+  have hmul : η * ‖r uBox‖ ≤ η * a := mul_le_mul_of_nonneg_left hbox hη0
+  linarith
+
+-- Model A with `η = 1/2500`, knowing only that `‖r û_box‖ ≤ 2`.
+example : p1Excess boxA (1 / 50) 0 ≤ 1 / 4 :=
+  p1Excess_le_of_norm_le accA_emu accA_box optA (a := 2) (by rw [normA_box]; norm_num)
+    (by norm_num)
 
 /-- **T3 (d), pointwise form, pre-registered threshold (output accuracy implies P1).**
 Under the hypotheses of T3 (a), if `4η·√χ²_min + 4η² ≤ 1/4`, where
@@ -232,22 +409,15 @@ theorem p1_of_accuracy {U W : Type*} [NormedAddCommGroup W] {r re : U → W} {uE
     p1Excess r uEmu uBox ≤ 1 / 4 :=
   p1Excess_le_of_cond haccEmu haccBox hopt hcond
 
--- The Lean threshold `1/4` is the pre-registered `0.25`; `3/25` and `1/2` are the rows.
-example : (1 / 4 : ℝ) = 0.25 ∧ (3 / 25 : ℝ) = 0.12 ∧ (1 / 2 : ℝ) = 0.5 := by norm_num
-
--- Non-vacuity of T3 (d) with a nonzero box misfit (`χ²_min = 1`): same functions as above.
--- The condition reads `4·(1/100)·1 + 4·(1/100)² = 0.0404 ≤ 0.25`.
-example : p1Excess (fun u : ℝ => 1 + u ^ 2) (1 / 10) 0 ≤ 1 / 4 :=
-  p1_of_accuracy (re := fun u : ℝ => 1 + (u - 1 / 10) ^ 2) (η := 1 / 100)
-    (by norm_num) (by norm_num) (by norm_num) (by rw [sqrt_chiSq]; norm_num)
-
--- The same instance at the stricter sensitivity row `p = 0.12 = 3/25`.
-example : p1Excess (fun u : ℝ => 1 + u ^ 2) (1 / 10) 0 ≤ 3 / 25 :=
-  p1Excess_le_of_cond (re := fun u : ℝ => 1 + (u - 1 / 10) ^ 2) (η := 1 / 100)
-    (by norm_num) (by norm_num) (by norm_num) (by rw [sqrt_chiSq]; norm_num)
+-- Model A (`χ²_min = 1`) with `η = 1/20`: `4·(1/20)·1 + 4·(1/20)² = 0.21 ≤ 0.25`.
+example : p1Excess boxA (1 / 50) 0 ≤ 1 / 4 :=
+  p1_of_accuracy (accA _ memA_emu) (accA _ mem_box) optA condA
 
 /-- **T3 (c), general bound (exact fit).** Under the hypotheses of T3 (a), if the box fits
-exactly at its own answer, `‖r uBox‖ = 0`, then the P1 excess is at most `4η²`. -/
+exactly at its own answer, `‖r uBox‖ = 0`, then the P1 excess is at most `4η²`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1Excess_le_of_exact_fit {U W : Type*} [NormedAddCommGroup W] {r re : U → W}
     {uEmu uBox : U} {η : ℝ}
     (haccEmu : ‖re uEmu - r uEmu‖ ≤ η) (haccBox : ‖re uBox - r uBox‖ ≤ η)
@@ -256,6 +426,10 @@ theorem p1Excess_le_of_exact_fit {U W : Type*} [NormedAddCommGroup W] {r re : U 
   have h := p1Excess_le haccEmu haccBox hopt
   rw [hfit] at h
   linarith
+
+-- Model B (exact fit) with `η = 1/8`.
+example : p1Excess boxB (1 / 8) 0 ≤ 4 * (1 / 8) ^ 2 :=
+  p1Excess_le_of_exact_fit (accB _ memB_emu) (accB _ mem_box) optB normB_box
 
 /-- **T3 (c), pointwise form (exact fit).**
 Under the hypotheses of T3 (a), if the box fits exactly at its own answer, `‖r uBox‖ = 0`
@@ -274,11 +448,9 @@ theorem p1_of_exact_fit {U W : Type*} [NormedAddCommGroup W] {r re : U → W} {u
   have hsq : η ^ 2 ≤ (1 / 4) ^ 2 := pow_le_pow_left₀ hη0 hη 2
   linarith
 
--- Non-vacuity: box residual `u` (exact fit at `û_box = 0`), emulator residual `u − 1/8`,
--- emulator answer `1/8`, `η = 1/8 ≤ 1/4`.
-example : p1Excess (fun u : ℝ => u) (1 / 8) 0 ≤ 1 / 4 :=
-  p1_of_exact_fit (re := fun u : ℝ => u - 1 / 8) (η := 1 / 8)
-    (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+-- Model B (exact fit) with `η = 1/8 ≤ 1/4`.
+example : p1Excess boxB (1 / 8) 0 ≤ 1 / 4 :=
+  p1_of_exact_fit (accB _ memB_emu) (accB _ mem_box) optB normB_box (by norm_num)
 
 end Pointwise
 
@@ -288,15 +460,6 @@ end Pointwise
 `{u | ∀ j, |u_j| ≤ τ}`. The emulator's objective is its own misfit `χ²_emu = chiSq re`. -/
 
 section SetForm
-
-/-- The parenthesis of the claim: "`‖r̃ û_emu‖ ≤ ‖r̃ û_box‖` (true when `û_emu` minimises the
-emulator's objective on `S`)". If `uEmu` minimises the emulator's misfit `chiSq re` on `S` and
-`uBox ∈ S`, then `‖re uEmu‖ ≤ ‖re uBox‖`. -/
-theorem norm_le_of_minimiser {U W : Type*} [NormedAddCommGroup W] {S : Set U} {re : U → W}
-    {uEmu uBox : U}
-    (hmin : ∀ u ∈ S, chiSq re uEmu ≤ chiSq re u) (hBox : uBox ∈ S) :
-    ‖re uEmu‖ ≤ ‖re uBox‖ :=
-  (chiSq_le_chiSq_iff re uEmu uBox).mp (hmin uBox hBox)
 
 /-- **T3, the claim as stated (parts (a) to (d) in one statement).**
 Let `S` be any set, `r re : U → W` with `‖re u − r u‖ ≤ η` on `S`, and `uBox, uEmu ∈ S` with
@@ -322,6 +485,17 @@ theorem t3_as_stated {U W : Type*} [NormedAddCommGroup W] {S : Set U} {r re : U 
     fun hfit hη => p1_of_exact_fit (hacc uEmu hEmu) (hacc uBox hBox) hopt hfit hη,
     fun hcond => p1_of_accuracy (hacc uEmu hEmu) (hacc uBox hBox) hopt hcond⟩
 
+-- Model A: parts (a), (b) and (d), with the premise of (d) discharged.
+example : ‖boxA (1 / 50)‖ ≤ ‖boxA 0‖ + 2 * (1 / 20)
+    ∧ ‖boxA (1 / 50)‖ ^ 2 - ‖boxA 0‖ ^ 2 ≤ 4 * (1 / 20) * ‖boxA 0‖ + 4 * (1 / 20) ^ 2
+    ∧ p1Excess boxA (1 / 50) 0 ≤ 1 / 4 :=
+  have h := t3_as_stated accA mem_box memA_emu optA
+  ⟨h.1, h.2.1, h.2.2.2 condA⟩
+
+-- Model B (exact fit): part (c) with both premises discharged.
+example : p1Excess boxB (1 / 8) 0 ≤ 1 / 4 :=
+  (t3_as_stated accB mem_box memB_emu optB).2.2.1 normB_box (by norm_num)
+
 /-- **T3 (a), set form.**
 Let `S` be any set of parameter vectors. Suppose the emulator's whitened output error is at most
 `η` everywhere on `S` (`hacc`), both answers lie in `S`, and the emulator's answer `uEmu`
@@ -340,6 +514,10 @@ theorem norm_box_le_on {U W : Type*} [NormedAddCommGroup W] {S : Set U} {r re : 
     ‖r uEmu‖ ≤ ‖r uBox‖ + 2 * η :=
   norm_box_le (hacc uEmu hEmu) (hacc uBox hBox) (norm_le_of_minimiser hmin hBox)
 
+-- Model A on `S = [−1, 1]` with `η = 1/20`.
+example : ‖boxA (1 / 50)‖ ≤ ‖boxA 0‖ + 2 * (1 / 20) :=
+  norm_box_le_on accA memA_emu mem_box minA_emu
+
 /-- **T3 (b), set form.**
 Under the hypotheses of T3 (a) in set form (output error at most `η` on `S`, both answers in
 `S`, `uEmu` a minimiser of the emulator's misfit on `S`),
@@ -354,10 +532,15 @@ theorem p1Excess_le_on {U W : Type*} [NormedAddCommGroup W] {S : Set U} {r re : 
     p1Excess r uEmu uBox ≤ 4 * η * ‖r uBox‖ + 4 * η ^ 2 :=
   p1Excess_le (hacc uEmu hEmu) (hacc uBox hBox) (norm_le_of_minimiser hmin hBox)
 
+-- Model A on `S = [−1, 1]` with `η = 1/20`.
+example : p1Excess boxA (1 / 50) 0 ≤ 4 * (1 / 20) * ‖boxA 0‖ + 4 * (1 / 20) ^ 2 :=
+  p1Excess_le_on accA memA_emu mem_box minA_emu
+
 /-- **T3 (d), set form, any threshold `p`.** Under the hypotheses of T3 (a) in set form, if
 `4η·√χ²_min + 4η² ≤ p` with `χ²_min = chiSq r uBox`, then the P1 excess is at most `p`.
 
-Pre-registration: "Thresholds: ... P1 ≤ 0.25 (rows 0.12, 0.5)". -/
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." and "Thresholds: ... P1 ≤ 0.25 (rows 0.12, 0.5); ...". -/
 theorem p1Excess_le_of_cond_on {U W : Type*} [NormedAddCommGroup W] {S : Set U}
     {r re : U → W} {uEmu uBox : U} {η p : ℝ}
     (hacc : ∀ u ∈ S, ‖re u - r u‖ ≤ η) (hEmu : uEmu ∈ S) (hBox : uBox ∈ S)
@@ -365,6 +548,10 @@ theorem p1Excess_le_of_cond_on {U W : Type*} [NormedAddCommGroup W] {S : Set U}
     (hcond : 4 * η * Real.sqrt (chiSq r uBox) + 4 * η ^ 2 ≤ p) :
     p1Excess r uEmu uBox ≤ p :=
   p1Excess_le_of_cond (hacc uEmu hEmu) (hacc uBox hBox) (norm_le_of_minimiser hmin hBox) hcond
+
+-- Model A on `S = [−1, 1]` with `η = 1/20`, at the lenient sensitivity row `p = 0.5`.
+example : p1Excess boxA (1 / 50) 0 ≤ 1 / 2 :=
+  p1Excess_le_of_cond_on accA memA_emu mem_box minA_emu (condA.trans (by norm_num))
 
 /-- **T3 (d), set form, pre-registered threshold (output accuracy on `S` implies P1).**
 Let `S` be any set. If the emulator's whitened output error is at most `η` on `S`, both answers
@@ -382,22 +569,9 @@ theorem p1_of_accuracy_on {U W : Type*} [NormedAddCommGroup W] {S : Set U} {r re
     p1Excess r uEmu uBox ≤ 1 / 4 :=
   p1Excess_le_of_cond_on hacc hEmu hBox hmin hcond
 
--- Non-vacuity with a nonzero box misfit: `S = [−1, 1]`, box residual `1 + u²` (minimised on
--- `S` at `û_box = 0`, `χ²_min = 1`), emulator residual `1 + (u − 1/50)²` (minimised on `S` at
--- `û_emu = 1/50`), output error `|−u/25 + 1/2500| ≤ 1/20` on `S`, and
--- `4·(1/20)·1 + 4·(1/20)² = 0.21 ≤ 0.25`.
-example : p1Excess (fun u : ℝ => 1 + u ^ 2) (1 / 50) 0 ≤ 1 / 4 :=
-  p1_of_accuracy_on (S := Set.Icc (-1 : ℝ) 1) (re := fun u : ℝ => 1 + (u - 1 / 50) ^ 2)
-    (η := 1 / 20)
-    (fun u hu => by
-      rw [Real.norm_eq_abs, abs_le]
-      constructor <;> linarith [hu.1, hu.2])
-    (by norm_num) (by norm_num)
-    (fun u _ => by
-      rw [chiSq_le_chiSq_iff, Real.norm_eq_abs, Real.norm_eq_abs,
-        abs_of_nonneg (by positivity), abs_of_nonneg (by positivity)]
-      linarith [sq_nonneg (u - 1 / 50)])
-    (by rw [sqrt_chiSq]; norm_num)
+-- Model A on `S = [−1, 1]`: `χ²_min = 1`, `η = 1/20`, `4·(1/20)·1 + 4·(1/20)² = 0.21 ≤ 0.25`.
+example : p1Excess boxA (1 / 50) 0 ≤ 1 / 4 :=
+  p1_of_accuracy_on accA memA_emu mem_box minA_emu condA
 
 /-- **T3 (c), set form (exact fit).**
 Under the hypotheses of T3 (a) in set form, if the box fits exactly at its own answer,
@@ -413,19 +587,16 @@ theorem p1_of_exact_fit_on {U W : Type*} [NormedAddCommGroup W] {S : Set U} {r r
     p1Excess r uEmu uBox ≤ 1 / 4 :=
   p1_of_exact_fit (hacc uEmu hEmu) (hacc uBox hBox) (norm_le_of_minimiser hmin hBox) hfit hη
 
--- Non-vacuity: `S = [−1, 1]`, box residual `u`, emulator residual `u − 1/8`, `η = 1/8`.
-example : p1Excess (fun u : ℝ => u) (1 / 8) 0 ≤ 1 / 4 :=
-  p1_of_exact_fit_on (S := Set.Icc (-1 : ℝ) 1) (re := fun u : ℝ => u - 1 / 8) (η := 1 / 8)
-    (fun u _ => by norm_num) (by norm_num) (by norm_num)
-    (fun u _ => by
-      have h : chiSq (fun u : ℝ => u - 1 / 8) (1 / 8) = 0 := by simp [chiSq]
-      rw [h]
-      exact chiSq_nonneg _ _)
-    (by norm_num) (by norm_num)
+-- Model B on `S = [−1, 1]`: exact fit, `η = 1/8 ≤ 1/4`.
+example : p1Excess boxB (1 / 8) 0 ≤ 1 / 4 :=
+  p1_of_exact_fit_on accB memB_emu mem_box minB_emu normB_box (by norm_num)
 
 /-- **T3 (d), set form, stated with Mathlib's `IsMinOn`.** The same statement as
 `p1_of_accuracy_on` with "`uEmu` minimises the emulator's misfit on `S`" written as
-`IsMinOn (chiSq re) S uEmu`. -/
+`IsMinOn (chiSq re) S uEmu`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1_of_accuracy_isMinOn {U W : Type*} [NormedAddCommGroup W] {S : Set U}
     {r re : U → W} {uEmu uBox : U} {η : ℝ}
     (hacc : ∀ u ∈ S, ‖re u - r u‖ ≤ η) (hEmu : uEmu ∈ S) (hBox : uBox ∈ S)
@@ -433,6 +604,10 @@ theorem p1_of_accuracy_isMinOn {U W : Type*} [NormedAddCommGroup W] {S : Set U}
     (hcond : 4 * η * Real.sqrt (chiSq r uBox) + 4 * η ^ 2 ≤ 1 / 4) :
     p1Excess r uEmu uBox ≤ 1 / 4 :=
   p1_of_accuracy_on hacc hEmu hBox (isMinOn_iff.mp hmin) hcond
+
+-- Model A on `S = [−1, 1]`.
+example : p1Excess boxA (1 / 50) 0 ≤ 1 / 4 :=
+  p1_of_accuracy_isMinOn accA memA_emu mem_box (isMinOn_iff.mpr minA_emu) condA
 
 /-- A remark, not part of the claim: if `uBox` minimises the BOX misfit on `S` and `uEmu ∈ S`,
 the P1 excess is nonnegative. Together with T3 (b) the excess then lies in
@@ -442,6 +617,10 @@ theorem p1Excess_nonneg_on {U W : Type*} [NormedAddCommGroup W] {S : Set U} {r :
     (hEmu : uEmu ∈ S) (hminBox : ∀ u ∈ S, chiSq r uBox ≤ chiSq r u) :
     0 ≤ p1Excess r uEmu uBox :=
   sub_nonneg.mpr (hminBox uEmu hEmu)
+
+-- Model A on `S = [−1, 1]`.
+example : 0 ≤ p1Excess boxA (1 / 50) 0 :=
+  p1Excess_nonneg_on memA_emu minA_box
 
 end SetForm
 
@@ -453,7 +632,8 @@ difference. An accuracy quoted as an RMS over the `m` outputs is smaller by the 
 section RMS
 
 /-- The root-mean-square of the `m` coordinates of `x ∈ ℝ^m`: `rms x = √((∑ i, x_i²)/m)`.
-For `m = 0` the quotient is `0/0`, a junk value; every statement below assumes `0 < m`. -/
+For `m = 0` the quotient is `0/0`, a junk value; apart from `rms_nonneg`, every statement about
+`rms` below assumes `0 < m`. -/
 def rms {m : ℕ} (x : EuclideanSpace ℝ (Fin m)) : ℝ :=
   Real.sqrt ((∑ i, x i ^ 2) / m)
 
@@ -466,14 +646,28 @@ For `x ∈ ℝ^m` with `m > 0`: `‖x‖ = √m · √((∑ i, x_i²)/m)`. Hence
 outputs of the whitened emulator-minus-box difference at a point, the accuracy `η` of T3 at that
 point is `z·√m`, not `z`.
 
-Pre-registration: "Forward accuracy (a) and gradient accuracy (b) are reported and gate
-nothing: forward accuracy does not certify invertibility." (The identity converts an RMS
-forward accuracy into the norm that T3 uses.) -/
+The identity fixes the meaning of `η` in T3, which backs the pre-registration sentence
+"P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is evaluated in the box."
+Context, not formalised by this identity: "Forward accuracy (a) and gradient accuracy (b) are
+reported and gate nothing: forward accuracy does not certify invertibility." -/
 theorem norm_eq_sqrt_mul_sqrt_mean_sq {m : ℕ} (hm : 0 < m) (x : EuclideanSpace ℝ (Fin m)) :
     ‖x‖ = Real.sqrt m * Real.sqrt ((∑ i, x i ^ 2) / m) := by
   have hm' : (0 : ℝ) < m := by exact_mod_cast hm
   rw [← Real.sqrt_mul hm'.le, mul_div_cancel₀ _ hm'.ne', ← EuclideanSpace.real_norm_sq_eq,
     Real.sqrt_sq (norm_nonneg x)]
+
+-- The identity at the concrete vector `(1, 7) ∈ ℝ²`.
+example : ‖(!₂[1, 7] : EuclideanSpace ℝ (Fin 2))‖
+    = Real.sqrt ((2 : ℕ) : ℝ)
+      * Real.sqrt ((∑ i, (!₂[1, 7] : EuclideanSpace ℝ (Fin 2)) i ^ 2) / ((2 : ℕ) : ℝ)) :=
+  norm_eq_sqrt_mul_sqrt_mean_sq (by norm_num) _
+
+-- The definition is the usual RMS: the RMS of `(1, 7)` is `√((1 + 49)/2) = 5`.
+example : rms (!₂[1, 7] : EuclideanSpace ℝ (Fin 2)) = 5 := by
+  have h : ((1 : ℝ) ^ 2 + 7 ^ 2) / 2 = 5 ^ 2 := by norm_num
+  simp only [rms, Fin.sum_univ_two]
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Nat.cast_ofNat]
+  rw [h, Real.sqrt_sq (by norm_num)]
 
 /-- T3-X1 written with `rms`: `‖x‖ = √m · rms x` for `m > 0`. -/
 theorem norm_eq_sqrt_mul_rms {m : ℕ} (hm : 0 < m) (x : EuclideanSpace ℝ (Fin m)) :
@@ -494,7 +688,7 @@ theorem rms_const {m : ℕ} (hm : 0 < m) (c : ℝ) :
   rw [mul_div_cancel_left₀ _ hm'.ne', Real.sqrt_sq_eq_abs]
 
 /-- The Euclidean norm of a vector whose `m > 0` coordinates all equal `c` is `√m·|c|`. -/
-theorem norm_const {m : ℕ} (hm : 0 < m) (c : ℝ) :
+theorem norm_toLp_const {m : ℕ} (hm : 0 < m) (c : ℝ) :
     ‖(WithLp.toLp 2 (fun _ : Fin m => c) : EuclideanSpace ℝ (Fin m))‖ = Real.sqrt m * |c| := by
   rw [norm_eq_sqrt_mul_rms hm, rms_const hm]
 
@@ -506,23 +700,114 @@ theorem toLp_const_sub_const {m : ℕ} (x y : ℝ) :
   ext i
   simp
 
--- The definition is the usual RMS: the RMS of `(1, 7)` is `√((1 + 49)/2) = 5`.
-example : rms (!₂[1, 7] : EuclideanSpace ℝ (Fin 2)) = 5 := by
-  have h : ((1 : ℝ) ^ 2 + 7 ^ 2) / 2 = 5 ^ 2 := by norm_num
-  simp only [rms, Fin.sum_univ_two]
-  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Nat.cast_ofNat]
-  rw [h, Real.sqrt_sq (by norm_num)]
+/-! ### Two concrete four-output models
 
--- The identity at a concrete vector: `‖(3, 3, 3, 3)‖ = √4 · √((9 + 9 + 9 + 9)/4) = 2 · 3`.
-example : ‖(WithLp.toLp 2 (fun _ : Fin 4 => (3 : ℝ)) : EuclideanSpace ℝ (Fin 4))‖
-    = Real.sqrt ((4 : ℕ) : ℝ) * 3 := by
-  rw [norm_eq_sqrt_mul_rms (by norm_num), rms_const (by norm_num)]
+Model V: every one of the `m = 4` coordinates of the box residual is `1/2 + u²` and of the
+emulator residual `1/2 + (u − 1/100)²`. So `‖r u‖ = √4·(1/2 + u²) = 1 + 2u²`, the box is
+minimised at `û_box = 0` with `χ²_min = 1`, the emulator at `û_emu = 1/100`, and the RMS output
+error on `S = [−1, 1]` is `|−u/50 + 1/10000| ≤ 0.0201 ≤ 1/40`. Hence `z = 1/40` and
+`η = z·√4 = 1/20`.
+
+Model W (exact fit): coordinates `u` (box) and `u − 1/16` (emulator); RMS output error `1/16`,
+`η = 1/8`. -/
+
+/-- `√4 = 2`, with `4` the cast of the natural number of outputs. -/
+theorem sqrt_four : Real.sqrt ((4 : ℕ) : ℝ) = 2 := by
+  rw [show (((4 : ℕ) : ℝ)) = 2 ^ 2 by norm_num]
+  exact Real.sqrt_sq (by norm_num)
+
+/-- Model V, box residual: all four coordinates equal `1/2 + u²`. -/
+def boxV : ℝ → EuclideanSpace ℝ (Fin 4) :=
+  fun u => WithLp.toLp 2 (fun _ => 1 / 2 + u ^ 2)
+
+/-- Model V, emulator residual: all four coordinates equal `1/2 + (u − 1/100)²`. -/
+def emuV : ℝ → EuclideanSpace ℝ (Fin 4) :=
+  fun u => WithLp.toLp 2 (fun _ => 1 / 2 + (u - 1 / 100) ^ 2)
+
+-- `chiSq_eq_sum_sq` at model V: `χ²` is the sum of the four squared whitened residuals.
+example : chiSq boxV 0 = ∑ i, boxV 0 i ^ 2 :=
+  chiSq_eq_sum_sq boxV 0
+
+/-- Model V: the RMS output error is at most `z = 1/40` on `S`. -/
+theorem rmsV : ∀ u ∈ exS, rms (emuV u - boxV u) ≤ 1 / 40 := by
+  intro u hu
+  simp only [emuV, boxV]
+  rw [toLp_const_sub_const, rms_const (by norm_num), abs_le]
+  constructor <;> linarith [hu.1, hu.2]
+
+/-- Model V: `‖r u‖ = 1 + 2u²`. -/
+theorem normV_box (u : ℝ) : ‖boxV u‖ = 1 + 2 * u ^ 2 := by
+  simp only [boxV]
+  rw [norm_toLp_const (by norm_num), sqrt_four, abs_of_nonneg (by positivity)]
+  ring
+
+/-- Model V: `‖re u‖ = 1 + 2(u − 1/100)²`. -/
+theorem normV_emu (u : ℝ) : ‖emuV u‖ = 1 + 2 * (u - 1 / 100) ^ 2 := by
+  simp only [emuV]
+  rw [norm_toLp_const (by norm_num), sqrt_four, abs_of_nonneg (by positivity)]
+  ring
+
+/-- Model V: the emulator's answer `1/100` lies in `S`. -/
+theorem memV_emu : (1 / 100 : ℝ) ∈ exS := ⟨by norm_num, by norm_num⟩
+
+/-- Model V: `û_emu = 1/100` minimises the emulator's misfit on `S`. -/
+theorem minV_emu : ∀ u ∈ exS, chiSq emuV (1 / 100) ≤ chiSq emuV u := by
+  intro u _
+  rw [chiSq_le_chiSq_iff, normV_emu, normV_emu]
+  linarith [sq_nonneg (u - 1 / 100)]
+
+/-- Model V: the emulator's misfit at its answer is no larger than at the box's answer. -/
+theorem optV : ‖emuV (1 / 100)‖ ≤ ‖emuV 0‖ :=
+  norm_le_of_minimiser minV_emu mem_box
+
+/-- Model V: the RMS condition, `4·(1/20)·1 + 4·(1/20)² = 0.21 ≤ 0.25`. -/
+theorem condV : 4 * (1 / 40 * Real.sqrt ((4 : ℕ) : ℝ)) * Real.sqrt (chiSq boxV 0)
+    + 4 * (1 / 40 * Real.sqrt ((4 : ℕ) : ℝ)) ^ 2 ≤ 1 / 4 := by
+  rw [sqrt_chiSq, normV_box, sqrt_four]
   norm_num
+
+/-- Model V: the RMS condition multiplied out. -/
+theorem condV' : 4 * (1 / 40) * Real.sqrt ((4 : ℕ) : ℝ) * Real.sqrt (chiSq boxV 0)
+    + 4 * (1 / 40) ^ 2 * ((4 : ℕ) : ℝ) ≤ 1 / 4 := by
+  rw [sqrt_chiSq, normV_box, sqrt_four]
+  norm_num
+
+/-- Model W, box residual: all four coordinates equal `u`. -/
+def boxW : ℝ → EuclideanSpace ℝ (Fin 4) :=
+  fun u => WithLp.toLp 2 (fun _ => u)
+
+/-- Model W, emulator residual: all four coordinates equal `u − 1/16`. -/
+def emuW : ℝ → EuclideanSpace ℝ (Fin 4) :=
+  fun u => WithLp.toLp 2 (fun _ => u - 1 / 16)
+
+/-- Model W: the RMS output error is `1/16` at every `u`. -/
+theorem rmsW (u : ℝ) : rms (emuW u - boxW u) ≤ 1 / 16 := by
+  simp only [emuW, boxW]
+  rw [toLp_const_sub_const, rms_const (by norm_num)]
+  norm_num
+
+/-- Model W: the box fits exactly at its own answer `0`. -/
+theorem normW_box : ‖boxW 0‖ = 0 := by
+  simp only [boxW]
+  rw [norm_toLp_const (by norm_num)]
+  norm_num
+
+/-- Model W: the emulator's misfit vanishes at its answer `1/16`. -/
+theorem optW : ‖emuW (1 / 16)‖ ≤ ‖emuW 0‖ := by
+  have h : ‖emuW (1 / 16)‖ = 0 := by
+    simp only [emuW]
+    rw [norm_toLp_const (by norm_num)]
+    norm_num
+  rw [h]
+  exact norm_nonneg _
 
 /-- **T3-X1 (T3 (b) with an RMS hypothesis).**
 Residuals in `ℝ^m`, `m > 0`. If the RMS over the `m` outputs of the emulator's whitened output
 error is at most `z` at the two answers, and `‖re uEmu‖ ≤ ‖re uBox‖`, then the P1 excess is at
-most `4(z√m)·√χ²_min + 4(z√m)²`: T3 (b) with `η = z·√m`. -/
+most `4(z√m)·√χ²_min + 4(z√m)²`: T3 (b) with `η = z·√m`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1Excess_le_rms {m : ℕ} {U : Type*} {r re : U → EuclideanSpace ℝ (Fin m)}
     {uEmu uBox : U} {z : ℝ} (hm : 0 < m)
     (hrmsEmu : rms (re uEmu - r uEmu) ≤ z) (hrmsBox : rms (re uBox - r uBox) ≤ z)
@@ -530,6 +815,12 @@ theorem p1Excess_le_rms {m : ℕ} {U : Type*} {r re : U → EuclideanSpace ℝ (
     p1Excess r uEmu uBox
       ≤ 4 * (z * Real.sqrt m) * Real.sqrt (chiSq r uBox) + 4 * (z * Real.sqrt m) ^ 2 :=
   p1Excess_le_sqrt_chiSq (norm_le_of_rms_le hm hrmsEmu) (norm_le_of_rms_le hm hrmsBox) hopt
+
+-- Model V: four outputs, `z = 1/40`.
+example : p1Excess boxV (1 / 100) 0
+    ≤ 4 * (1 / 40 * Real.sqrt ((4 : ℕ) : ℝ)) * Real.sqrt (chiSq boxV 0)
+      + 4 * (1 / 40 * Real.sqrt ((4 : ℕ) : ℝ)) ^ 2 :=
+  p1Excess_le_rms (by norm_num) (rmsV _ memV_emu) (rmsV _ mem_box) optV
 
 /-- **T3-X1 (T3 (d) with an RMS hypothesis: the condition is on `z·√m`).**
 Residuals in `ℝ^m`, `m > 0`. Suppose the RMS over the `m` outputs of the emulator's whitened
@@ -552,36 +843,10 @@ theorem p1_of_rms {m : ℕ} {U : Type*} {r re : U → EuclideanSpace ℝ (Fin m)
     p1Excess r uEmu uBox ≤ 1 / 4 :=
   (p1Excess_le_rms hm hrmsEmu hrmsBox hopt).trans hcond
 
--- Non-vacuity of `p1_of_rms` with `m = 4` outputs: box residual `(u, u, u, u)`, emulator
--- residual `(u − 1/16, …)`, so the RMS output error is `z = 1/16` and `η = z·√4 = 1/8`;
--- answers `û_emu = 1/16`, `û_box = 0`; the condition reads `4·(1/8)·0 + 4·(1/8)² ≤ 1/4`.
-example :
-    p1Excess (fun u : ℝ => (WithLp.toLp 2 (fun _ : Fin 4 => u) : EuclideanSpace ℝ (Fin 4)))
-      (1 / 16) 0 ≤ 1 / 4 := by
-  have h4 : Real.sqrt ((4 : ℕ) : ℝ) = 2 := by
-    rw [show (((4 : ℕ) : ℝ)) = 2 ^ 2 by norm_num]
-    exact Real.sqrt_sq (by norm_num)
-  have hzero : (WithLp.toLp 2 (fun _ : Fin 4 => (0 : ℝ)) : EuclideanSpace ℝ (Fin 4)) = 0 := rfl
-  refine p1_of_rms (m := 4) (re := fun u : ℝ => WithLp.toLp 2 (fun _ : Fin 4 => u - 1 / 16))
-    (z := 1 / 16) (by norm_num) ?_ ?_ ?_ ?_
-  · show rms ((WithLp.toLp 2 (fun _ : Fin 4 => (1 / 16 : ℝ) - 1 / 16) : EuclideanSpace ℝ (Fin 4))
-        - WithLp.toLp 2 (fun _ : Fin 4 => (1 / 16 : ℝ))) ≤ 1 / 16
-    rw [toLp_const_sub_const, rms_const (by norm_num)]
-    norm_num
-  · show rms ((WithLp.toLp 2 (fun _ : Fin 4 => (0 : ℝ) - 1 / 16) : EuclideanSpace ℝ (Fin 4))
-        - WithLp.toLp 2 (fun _ : Fin 4 => (0 : ℝ))) ≤ 1 / 16
-    rw [toLp_const_sub_const, rms_const (by norm_num)]
-    norm_num
-  · show ‖(WithLp.toLp 2 (fun _ : Fin 4 => (1 / 16 : ℝ) - 1 / 16) : EuclideanSpace ℝ (Fin 4))‖
-        ≤ ‖(WithLp.toLp 2 (fun _ : Fin 4 => (0 : ℝ) - 1 / 16) : EuclideanSpace ℝ (Fin 4))‖
-    rw [norm_const (by norm_num), norm_const (by norm_num)]
-    norm_num
-  · rw [sqrt_chiSq]
-    show 4 * (1 / 16 * Real.sqrt ((4 : ℕ) : ℝ))
-        * ‖(WithLp.toLp 2 (fun _ : Fin 4 => (0 : ℝ)) : EuclideanSpace ℝ (Fin 4))‖
-        + 4 * (1 / 16 * Real.sqrt ((4 : ℕ) : ℝ)) ^ 2 ≤ 1 / 4
-    rw [hzero, norm_zero, h4]
-    norm_num
+-- Model V: four outputs, `χ²_min = 1`, RMS output error `z = 1/40`, so `η = z·√4 = 1/20` and
+-- the condition reads `4·(1/20)·1 + 4·(1/20)² = 0.21 ≤ 0.25`.
+example : p1Excess boxV (1 / 100) 0 ≤ 1 / 4 :=
+  p1_of_rms (by norm_num) (rmsV _ memV_emu) (rmsV _ mem_box) optV condV
 
 /-- `p1_of_rms` with the condition multiplied out: `(z√m)² = z²·m`, so the condition reads
 `4·z·√m·√χ²_min + 4·z²·m ≤ 1/4`. -/
@@ -599,9 +864,16 @@ theorem p1_of_rms' {m : ℕ} {U : Type*} {r re : U → EuclideanSpace ℝ (Fin m
   rw [hexp, hsq]
   exact hcond
 
+-- Model V.
+example : p1Excess boxV (1 / 100) 0 ≤ 1 / 4 :=
+  p1_of_rms' (by norm_num) (rmsV _ memV_emu) (rmsV _ mem_box) optV condV'
+
 /-- **T3-X1 (set form of `p1_of_rms`).** Residuals in `ℝ^m`, `m > 0`; RMS output error at most
 `z` at every point of the search set `S`; both answers in `S`; the emulator's answer minimises
-the emulator's misfit on `S`. If `4(z√m)·√χ²_min + 4(z√m)² ≤ 1/4` then P1 passes. -/
+the emulator's misfit on `S`. If `4(z√m)·√χ²_min + 4(z√m)² ≤ 1/4` then P1 passes.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1_of_rms_on {m : ℕ} {U : Type*} {S : Set U} {r re : U → EuclideanSpace ℝ (Fin m)}
     {uEmu uBox : U} {z : ℝ} (hm : 0 < m)
     (hrms : ∀ u ∈ S, rms (re u - r u) ≤ z) (hEmu : uEmu ∈ S) (hBox : uBox ∈ S)
@@ -611,15 +883,27 @@ theorem p1_of_rms_on {m : ℕ} {U : Type*} {S : Set U} {r re : U → EuclideanSp
     p1Excess r uEmu uBox ≤ 1 / 4 :=
   p1_of_rms hm (hrms uEmu hEmu) (hrms uBox hBox) (norm_le_of_minimiser hmin hBox) hcond
 
+-- Model V on `S = [−1, 1]`.
+example : p1Excess boxV (1 / 100) 0 ≤ 1 / 4 :=
+  p1_of_rms_on (by norm_num) rmsV memV_emu mem_box minV_emu condV
+
 /-- **T3-X1 (T3 (c) with an RMS hypothesis).** Residuals in `ℝ^m`, `m > 0`, exact fit of the
 box at its own answer. If the RMS output error is at most `z` at the two answers,
-`‖re uEmu‖ ≤ ‖re uBox‖` and `z·√m ≤ 1/4`, then P1 passes. -/
+`‖re uEmu‖ ≤ ‖re uBox‖` and `z·√m ≤ 1/4`, then P1 passes.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1_of_rms_exact_fit {m : ℕ} {U : Type*} {r re : U → EuclideanSpace ℝ (Fin m)}
     {uEmu uBox : U} {z : ℝ} (hm : 0 < m)
     (hrmsEmu : rms (re uEmu - r uEmu) ≤ z) (hrmsBox : rms (re uBox - r uBox) ≤ z)
     (hopt : ‖re uEmu‖ ≤ ‖re uBox‖) (hfit : ‖r uBox‖ = 0) (hz : z * Real.sqrt m ≤ 1 / 4) :
     p1Excess r uEmu uBox ≤ 1 / 4 :=
   p1_of_exact_fit (norm_le_of_rms_le hm hrmsEmu) (norm_le_of_rms_le hm hrmsBox) hopt hfit hz
+
+-- Model W: four outputs, exact fit, RMS output error `z = 1/16`, `z·√4 = 1/8 ≤ 1/4`.
+example : p1Excess boxW (1 / 16) 0 ≤ 1 / 4 :=
+  p1_of_rms_exact_fit (by norm_num) (rmsW _) (rmsW _) optW normW_box
+    (by rw [sqrt_four]; norm_num)
 
 end RMS
 
@@ -772,6 +1056,18 @@ theorem p1_certified_iff {a η p : ℝ} (ha : 0 ≤ a) (hη : 0 ≤ η) :
     rw [hfit] at h'
     exact h'.trans h
 
+-- Exact fit, `η = 1/4`: P1 is guaranteed (`4·(1/4)·0 + 4·(1/4)² = 1/4`).
+example : ∀ (r re : ℝ → ℝ) (uEmu uBox : ℝ),
+    ‖re uEmu - r uEmu‖ ≤ 1 / 4 → ‖re uBox - r uBox‖ ≤ 1 / 4 → ‖re uEmu‖ ≤ ‖re uBox‖ →
+    ‖r uBox‖ = 0 → p1Excess r uEmu uBox ≤ 1 / 4 :=
+  (p1_certified_iff le_rfl (by norm_num)).mpr (by norm_num)
+
+-- Exact fit, `η = 1/2`: P1 is not guaranteed (`4·(1/2)² = 1 > 1/4`).
+example : ¬ ∀ (r re : ℝ → ℝ) (uEmu uBox : ℝ),
+    ‖re uEmu - r uEmu‖ ≤ 1 / 2 → ‖re uBox - r uBox‖ ≤ 1 / 2 → ‖re uEmu‖ ≤ ‖re uBox‖ →
+    ‖r uBox‖ = 0 → p1Excess r uEmu uBox ≤ 1 / 4 := fun h =>
+  absurd ((p1_certified_iff le_rfl (by norm_num)).mp h) (by norm_num)
+
 end Sharp
 
 /-! ## T3-X2, continued: sharpness with a unique emulator minimiser
@@ -820,12 +1116,11 @@ theorem strict_box_min {a η ε : ℝ} (ha : 0 ≤ a) (hεη : ε ≤ η) (hη :
   rw [abs_of_nonneg ha, abs_of_nonneg (by linarith)]
   linarith
 
-/-- **T3-X2 (the constant `2η` cannot be improved even for a unique emulator minimiser).**
+/-- **T3-X2 (the constant `2η` is approached with a unique emulator minimiser).**
 For every `a ≥ 0` and `0 < ε ≤ η` there are box and emulator residuals on `ℝ` and two points of
 `S = [0, 1]` with: output error at most `η` on `S`; `uEmu` the UNIQUE minimiser of the
 emulator's misfit on `S`; `uBox` a minimiser of the box's misfit on `S` with `‖r uBox‖ = a`;
-and `‖r uEmu‖ = ‖r uBox‖ + 2η − ε`. Hence no bound `‖r û_emu‖ ≤ ‖r û_box‖ + cη` with `c < 2`
-holds under the hypotheses of T3, even if the emulator's optimum is unique.
+and `‖r uEmu‖ = ‖r uBox‖ + 2η − ε`.
 
 Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
 evaluated in the box." -/
@@ -864,7 +1159,10 @@ For every `c < 2`, every `a ≥ 0` and every `η > 0` there are box and emulator
 and two points of `S = [0, 1]` with: output error at most `η` on `S`; `uEmu` the unique
 minimiser of the emulator's misfit on `S`; `uBox` a minimiser of the box's misfit on `S` with
 `‖r uBox‖ = a`; and `‖r uEmu‖ > ‖r uBox‖ + cη`. So `2η` in T3 (a) cannot be replaced by `cη`
-for any `c < 2`. -/
+for any `c < 2`, even if the emulator's optimum is unique.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem two_eta_constant_optimal {c a η : ℝ} (hc : c < 2) (ha : 0 ≤ a) (hη : 0 < η) :
     ∃ (r re : ℝ → ℝ) (uEmu uBox : ℝ),
       uEmu ∈ Set.Icc (0 : ℝ) 1 ∧ uBox ∈ Set.Icc (0 : ℝ) 1 ∧
@@ -882,6 +1180,16 @@ theorem two_eta_constant_optimal {c a η : ℝ} (hc : c < 2) (ha : 0 ≤ a) (hη
   rw [h7]
   linarith
 
+-- An instance: `c = 19/10`, `a = 0`, `η = 1`.
+example : ∃ (r re : ℝ → ℝ) (uEmu uBox : ℝ),
+    uEmu ∈ Set.Icc (0 : ℝ) 1 ∧ uBox ∈ Set.Icc (0 : ℝ) 1 ∧
+    (∀ u ∈ Set.Icc (0 : ℝ) 1, ‖re u - r u‖ ≤ 1) ∧
+    (∀ u ∈ Set.Icc (0 : ℝ) 1, u ≠ uEmu → chiSq re uEmu < chiSq re u) ∧
+    (∀ u ∈ Set.Icc (0 : ℝ) 1, chiSq r uBox ≤ chiSq r u) ∧
+    ‖r uBox‖ = 0 ∧
+    ‖r uBox‖ + 19 / 10 * 1 < ‖r uEmu‖ :=
+  two_eta_constant_optimal (by norm_num) le_rfl (by norm_num)
+
 end SharpStrict
 
 /-! ## T3-X1, continued: the factor `√m` is sharp
@@ -893,11 +1201,14 @@ one-dimensional example with `η = z√m`. -/
 
 section SharpRMS
 
-/-- Box residual of the `m`-output sharpness example: every coordinate is `a/√m + 2zu`. -/
+/-- Box residual of the `m`-output sharpness example: every coordinate is `a/√m + 2zu`.
+For `m = 0` the quotient `a/√m` is a junk value; every statement about this example assumes
+`0 < m`. -/
 def sharpBoxVec (m : ℕ) (a z : ℝ) : ℝ → EuclideanSpace ℝ (Fin m) :=
   fun u => WithLp.toLp 2 (fun _ => a / Real.sqrt m + 2 * z * u)
 
-/-- Emulator residual of the `m`-output sharpness example: every coordinate is `a/√m + z`. -/
+/-- Emulator residual of the `m`-output sharpness example: every coordinate is `a/√m + z`
+(used only for `0 < m`). -/
 def sharpEmuVec (m : ℕ) (a z : ℝ) : ℝ → EuclideanSpace ℝ (Fin m) :=
   fun _ => WithLp.toLp 2 (fun _ => a / Real.sqrt m + z)
 
@@ -918,7 +1229,7 @@ theorem sharpVec_norm {m : ℕ} (hm : 0 < m) {a z u : ℝ} (ha : 0 ≤ a) (hz : 
   have hs : 0 < Real.sqrt m := Real.sqrt_pos.mpr hm'
   have hc : 0 ≤ a / Real.sqrt m + 2 * z * u := by positivity
   simp only [sharpBoxVec]
-  rw [norm_const hm, abs_of_nonneg hc, mul_add, mul_div_cancel₀ _ hs.ne']
+  rw [norm_toLp_const hm, abs_of_nonneg hc, mul_add, mul_div_cancel₀ _ hs.ne']
   ring
 
 /-- **T3-X1 (the factor `√m` is sharp).**
@@ -930,8 +1241,9 @@ that: the RMS over the `m` outputs of the output error is at most `z` at every p
 `‖r uEmu‖ = ‖r uBox‖ + 2z√m` and the P1 excess equals `4(z√m)‖r uBox‖ + 4(z√m)²`.
 So an RMS output error `z` certifies P1 only through `z√m`.
 
-Pre-registration: "Forward accuracy (a) and gradient accuracy (b) are reported and gate
-nothing: forward accuracy does not certify invertibility." -/
+This sharpness statement concerns the hypothesis of T3, which backs the pre-registration
+sentence "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is evaluated in the
+box." -/
 theorem rms_sharp {m : ℕ} (hm : 0 < m) {a z : ℝ} (ha : 0 ≤ a) (hz : 0 ≤ z) :
     ∃ (r re : ℝ → EuclideanSpace ℝ (Fin m)) (uEmu uBox : ℝ),
       uEmu ∈ Set.Icc (0 : ℝ) 1 ∧ uBox ∈ Set.Icc (0 : ℝ) 1 ∧
@@ -958,6 +1270,11 @@ theorem rms_sharp {m : ℕ} (hm : 0 < m) {a z : ℝ} (ha : 0 ≤ a) (hz : 0 ≤ 
   · rw [p1Excess_eq, hemu, hbox]
     ring
 
+/-- `√25 = 5`, with `25` the cast of a natural number of outputs. -/
+theorem sqrt_twentyfive : Real.sqrt ((25 : ℕ) : ℝ) = 5 := by
+  rw [show (((25 : ℕ) : ℝ)) = 5 ^ 2 by norm_num]
+  exact Real.sqrt_sq (by norm_num)
+
 -- An instance for the README caveat: `m = 25` outputs, exact fit (`a = 0`), RMS output error
 -- at most `z = 1/10` everywhere on `S`. The P1 excess is `4·(z√m)² = 1`, four times the
 -- threshold `1/4`.
@@ -967,19 +1284,19 @@ example : ∃ (r re : ℝ → EuclideanSpace ℝ (Fin 25)) (uEmu uBox : ℝ),
     (∀ u ∈ Set.Icc (0 : ℝ) 1, chiSq re uEmu ≤ chiSq re u) ∧
     (∀ u ∈ Set.Icc (0 : ℝ) 1, chiSq r uBox ≤ chiSq r u) ∧
     ‖r uBox‖ = 0 ∧ p1Excess r uEmu uBox = 1 := by
-  have h25 : Real.sqrt ((25 : ℕ) : ℝ) = 5 := by
-    rw [show (((25 : ℕ) : ℝ)) = 5 ^ 2 by norm_num]
-    exact Real.sqrt_sq (by norm_num)
   obtain ⟨r, re, uEmu, uBox, h1, h2, h3, h4, h5, h6, -, h8⟩ :=
     rms_sharp (m := 25) (a := 0) (z := 1 / 10) (by norm_num) le_rfl (by norm_num)
   refine ⟨r, re, uEmu, uBox, h1, h2, h3, h4, h5, h6, ?_⟩
-  rw [h8, h6, h25]
+  rw [h8, h6, sqrt_twentyfive]
   norm_num
 
 /-- **T3-X1 (the RMS condition is sharp).** Let `m > 0`, `a ≥ 0`, `z ≥ 0` and a threshold `p`
 with `p < 4(z√m)a + 4(z√m)²`. Then there are residuals `ℝ → ℝ^m` and two points of `S = [0, 1]`
 with RMS output error at most `z` on `S`, `uEmu` a minimiser of the emulator's misfit on `S`,
-`uBox` a minimiser of the box's misfit on `S`, `√χ²_box(û_box) = a`, and P1 excess above `p`. -/
+`uBox` a minimiser of the box's misfit on `S`, `√χ²_box(û_box) = a`, and P1 excess above `p`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1_rms_condition_sharp {m : ℕ} (hm : 0 < m) {a z p : ℝ} (ha : 0 ≤ a) (hz : 0 ≤ z)
     (hfail : p < 4 * (z * Real.sqrt m) * a + 4 * (z * Real.sqrt m) ^ 2) :
     ∃ (r re : ℝ → EuclideanSpace ℝ (Fin m)) (uEmu uBox : ℝ),
@@ -994,6 +1311,18 @@ theorem p1_rms_condition_sharp {m : ℕ} (hm : 0 < m) {a z p : ℝ} (ha : 0 ≤ 
   · rw [sqrt_chiSq, h6]
   · rw [h8, h6]
     exact hfail
+
+-- An instance: `m = 25` outputs, exact fit, RMS output error at most `1/10` on `S`, and P1
+-- fails (`4·(1/10·5)² = 1 > 1/4`).
+example : ∃ (r re : ℝ → EuclideanSpace ℝ (Fin 25)) (uEmu uBox : ℝ),
+    uEmu ∈ Set.Icc (0 : ℝ) 1 ∧ uBox ∈ Set.Icc (0 : ℝ) 1 ∧
+    (∀ u ∈ Set.Icc (0 : ℝ) 1, rms (re u - r u) ≤ 1 / 10) ∧
+    (∀ u ∈ Set.Icc (0 : ℝ) 1, chiSq re uEmu ≤ chiSq re u) ∧
+    (∀ u ∈ Set.Icc (0 : ℝ) 1, chiSq r uBox ≤ chiSq r u) ∧
+    Real.sqrt (chiSq r uBox) = 0 ∧
+    1 / 4 < p1Excess r uEmu uBox :=
+  p1_rms_condition_sharp (m := 25) (a := 0) (z := 1 / 10) (p := 1 / 4) (by norm_num) le_rfl
+    (by norm_num) (by rw [sqrt_twentyfive]; norm_num)
 
 end SharpRMS
 
@@ -1018,22 +1347,59 @@ theorem cond_iff_le_budget {a η p : ℝ} (ha : 0 ≤ a) (hη : 0 ≤ η) (hp : 
     have h2 : (2 * η + a) ^ 2 ≤ a ^ 2 + p := key.mp (by linarith)
     linarith
 
-/-- **T3 (d) with an explicit accuracy budget (an extra that is not part of the claim).**
-Under the hypotheses of T3 (a), P1 passes as soon as
+-- The numbers of model A: `a = 1`, `η = 1/20`, `p = 1/4`.
+example : (1 / 20 : ℝ) ≤ (Real.sqrt (1 ^ 2 + 1 / 4) - 1) / 2 :=
+  (cond_iff_le_budget (by norm_num) (by norm_num) (by norm_num)).mp (by norm_num)
+
+/-- **T3 (d) with an explicit accuracy budget, any threshold `p ≥ 0` (an extra that is not part
+of the claim).** Under the hypotheses of T3 (a), the P1 excess is at most `p` as soon as
+`η ≤ (√(χ²_min + p) − √χ²_min)/2`, where `χ²_min = chiSq r uBox`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." and "Thresholds: ... P1 ≤ 0.25 (rows 0.12, 0.5); ...". -/
+theorem p1Excess_le_of_le_budget {U W : Type*} [NormedAddCommGroup W] {r re : U → W}
+    {uEmu uBox : U} {η p : ℝ}
+    (haccEmu : ‖re uEmu - r uEmu‖ ≤ η) (haccBox : ‖re uBox - r uBox‖ ≤ η)
+    (hopt : ‖re uEmu‖ ≤ ‖re uBox‖) (hp : 0 ≤ p)
+    (hη : η ≤ (Real.sqrt (chiSq r uBox + p) - Real.sqrt (chiSq r uBox)) / 2) :
+    p1Excess r uEmu uBox ≤ p := by
+  have hη0 : 0 ≤ η := (norm_nonneg _).trans haccEmu
+  have ha : 0 ≤ Real.sqrt (chiSq r uBox) := Real.sqrt_nonneg _
+  have hsq : Real.sqrt (chiSq r uBox) ^ 2 = chiSq r uBox := Real.sq_sqrt (chiSq_nonneg r uBox)
+  refine p1Excess_le_of_cond haccEmu haccBox hopt ?_
+  rw [cond_iff_le_budget ha hη0 hp, hsq]
+  exact hη
+
+-- Model A at the lenient row `p = 1/2`: budget `(√(3/2) − 1)/2 ≥ (6/5 − 1)/2 = 1/10 ≥ 1/20`.
+example : p1Excess boxA (1 / 50) 0 ≤ 1 / 2 := by
+  refine p1Excess_le_of_le_budget (accA _ memA_emu) (accA _ mem_box) optA (by norm_num) ?_
+  have h : (6 / 5 : ℝ) ≤ Real.sqrt (1 + 1 / 2) :=
+    (Real.le_sqrt (by norm_num) (by norm_num)).mpr (by norm_num)
+  rw [chiSqA_box, Real.sqrt_one]
+  linarith
+
+/-- **T3 (d) with an explicit accuracy budget, pre-registered threshold (an extra that is not
+part of the claim).** Under the hypotheses of T3 (a), P1 passes as soon as
 `η ≤ (√(χ²_min + 1/4) − √χ²_min)/2`, where `χ²_min = chiSq r uBox`. For `χ²_min = 0` the budget
-is `1/4`, which is T3 (c). -/
+is `1/4`, which is T3 (c).
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
 theorem p1_of_le_budget {U W : Type*} [NormedAddCommGroup W] {r re : U → W} {uEmu uBox : U}
     {η : ℝ}
     (haccEmu : ‖re uEmu - r uEmu‖ ≤ η) (haccBox : ‖re uBox - r uBox‖ ≤ η)
     (hopt : ‖re uEmu‖ ≤ ‖re uBox‖)
     (hη : η ≤ (Real.sqrt (chiSq r uBox + 1 / 4) - Real.sqrt (chiSq r uBox)) / 2) :
-    p1Excess r uEmu uBox ≤ 1 / 4 := by
-  have hη0 : 0 ≤ η := (norm_nonneg _).trans haccEmu
-  have ha : 0 ≤ Real.sqrt (chiSq r uBox) := Real.sqrt_nonneg _
-  have hsq : Real.sqrt (chiSq r uBox) ^ 2 = chiSq r uBox := Real.sq_sqrt (chiSq_nonneg r uBox)
-  refine p1_of_accuracy haccEmu haccBox hopt ?_
-  rw [cond_iff_le_budget ha hη0 (by norm_num), hsq]
-  exact hη
+    p1Excess r uEmu uBox ≤ 1 / 4 :=
+  p1Excess_le_of_le_budget haccEmu haccBox hopt (by norm_num) hη
+
+-- Model A: `χ²_min = 1`, budget `(√(5/4) − 1)/2 ≥ (11/10 − 1)/2 = 1/20 = η`.
+example : p1Excess boxA (1 / 50) 0 ≤ 1 / 4 := by
+  refine p1_of_le_budget (accA _ memA_emu) (accA _ mem_box) optA ?_
+  have h : (11 / 10 : ℝ) ≤ Real.sqrt (1 + 1 / 4) :=
+    (Real.le_sqrt (by norm_num) (by norm_num)).mpr (by norm_num)
+  rw [chiSqA_box, Real.sqrt_one]
+  linarith
 
 -- The budget at `χ²_min = 2` is `(√(9/4) − √2)/2 = (3/2 − √2)/2 ≈ 0.043`.
 example : (Real.sqrt (2 + 1 / 4) - Real.sqrt 2) / 2 = (3 / 2 - Real.sqrt 2) / 2 := by
@@ -1043,6 +1409,41 @@ example : (Real.sqrt (2 + 1 / 4) - Real.sqrt 2) / 2 = (3 / 2 - Real.sqrt 2) / 2 
 example : (Real.sqrt (0 + 1 / 4) - Real.sqrt 0) / 2 = (1 / 4 : ℝ) := by
   rw [show (0 : ℝ) + 1 / 4 = (1 / 2) ^ 2 by norm_num, Real.sqrt_sq (by norm_num), Real.sqrt_zero]
   norm_num
+
+/-- A consequence of the condition of T3 (d): for `a > 0`, `4ηa + 4η² ≤ p` forces
+`η ≤ p/(4a)`. With `p = 1/4` and `a = √χ²_min` this reads `η ≤ 1/(16·√χ²_min)`: the worse the
+box fits its data, the more output accuracy the condition asks for. -/
+theorem eta_le_of_cond {a η p : ℝ} (ha : 0 < a) (h : 4 * η * a + 4 * η ^ 2 ≤ p) :
+    η ≤ p / (4 * a) := by
+  rw [le_div_iff₀ (by positivity)]
+  linarith [sq_nonneg η]
+
+-- The numbers of model A: `a = 1`, `η = 1/20`, `p = 1/4`, and indeed `1/20 ≤ 1/16`.
+example : (1 / 20 : ℝ) ≤ 1 / 4 / (4 * 1) :=
+  eta_le_of_cond one_pos (by norm_num)
+
+/-- **T3-X2 (the accuracy that is needed shrinks like `1/√χ²_min`).**
+Let `a > 0`, `η ≥ 0` and a threshold `p`. If output accuracy `η` guarantees a P1 excess of at
+most `p` for EVERY one-parameter, one-output box/emulator pair that satisfies the hypotheses of
+T3 (a) with `‖r uBox‖ = a`, then `η ≤ p/(4a)`. For the pre-registered `p = 1/4` this is
+`η ≤ 1/(16·√χ²_min)`. This is a property of the problem and not of the proof of T3: the
+hypothesis quantifies over all such pairs, so no argument that uses only the output accuracy
+`η` and the value `‖r uBox‖ = a` can certify P1 for a larger `η`.
+
+Pre-registration: "P1, misfit contour: [χ²_box(û_emu) − χ²_box(û_box)] ≤ 0.25. ... It is
+evaluated in the box." -/
+theorem eta_le_of_certified {a η p : ℝ} (ha : 0 < a) (hη : 0 ≤ η)
+    (h : ∀ (r re : ℝ → ℝ) (uEmu uBox : ℝ),
+      ‖re uEmu - r uEmu‖ ≤ η → ‖re uBox - r uBox‖ ≤ η → ‖re uEmu‖ ≤ ‖re uBox‖ →
+      ‖r uBox‖ = a → p1Excess r uEmu uBox ≤ p) :
+    η ≤ p / (4 * a) :=
+  eta_le_of_cond ha ((p1_certified_iff ha.le hη).mp h)
+
+-- Non-vacuous: at `a = 1`, `η = 1/20`, `p = 1/4` the guarantee holds (by T3), so the hypothesis
+-- of `eta_le_of_certified` is satisfiable.
+example : (1 / 20 : ℝ) ≤ 1 / 4 / (4 * 1) :=
+  eta_le_of_certified one_pos (by norm_num)
+    ((p1_certified_iff zero_le_one (by norm_num)).mpr (by norm_num))
 
 end Budget
 
