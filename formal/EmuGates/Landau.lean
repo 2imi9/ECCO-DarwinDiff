@@ -18,8 +18,11 @@ Contents.
   `landau_scalar_hasDerivAt` (two-sided derivatives), `landau_vector` (vector-valued form).
 * Generalisations: `landau_of_lipschitz` (only `h'` Lipschitz is needed, no second derivative,
   and `b − a ≥ 2 √(η/L)` is enough), `landau_window` (`‖h' x‖ ≤ 2η/ℓ + Lℓ/2` for every window
-  length `0 < ℓ ≤ b − a`), `landau_vector_sharp`, `landau_scalar_sharp`, `taylor_bound`, and
-  `landau_along_line` (the Jacobian error of a map along a segment of parameter space).
+  length `0 < ℓ ≤ b − a`), `landau_vector_sharp`, `landau_scalar_sharp`, `taylor_bound`,
+  `landau_along_line` (the Jacobian error of a map along a segment of parameter space) and
+  `landau_opNorm_of_ball` (operator norm of the Jacobian error at the centre of a ball).
+* `landau_le_of_value_accuracy`, `landau_exists_value_accuracy`: the value accuracy that
+  guarantees a prescribed Jacobian accuracy `ε`.
 * `landau_on_range`, `landau_on_range_pre`: the instance on the parameter range `[−τ, τ]`,
   and at the pre-registered `τ = ln 1.5`.
 * The T1 check: `osc η M u = η sin(M u/η)` has `|osc| ≤ η` and curvature exactly `M²/η`, the
@@ -372,6 +375,50 @@ example : ∀ t ∈ Icc (0 : ℝ) 4,
   · intro t _
     simp [Complex.norm_exp_ofReal_mul_I]
 
+/-- **T6 (required value accuracy).** `landau_vector` solved for the value accuracy: to get a
+Jacobian error `‖h' x‖ ≤ ε` on all of `[a, b]` it is enough that `‖h‖ ≤ η` and `‖h''‖ ≤ L` on
+`[a, b]` with `0 < η ≤ ε²/(4L)` (so that `2 √(η L) ≤ ε`) and `η ≤ L (b − a)²/16` (which is the
+length condition `b − a ≥ 4 √(η/L)`). -/
+theorem landau_le_of_value_accuracy {h h' h'' : ℝ → W} {a b η L ε : ℝ}
+    (hh : ∀ x ∈ Icc a b, HasDerivWithinAt h (h' x) (Icc a b) x)
+    (hh' : ∀ x ∈ Icc a b, HasDerivWithinAt h' (h'' x) (Icc a b) x)
+    (hη : ∀ x ∈ Icc a b, ‖h x‖ ≤ η) (hL : ∀ x ∈ Icc a b, ‖h'' x‖ ≤ L)
+    (hη0 : 0 < η) (hL0 : 0 < L) (hε : 0 < ε)
+    (hηε : η ≤ ε ^ 2 / (4 * L)) (hηlen : η ≤ L * (b - a) ^ 2 / 16) :
+    ∀ x ∈ Icc a b, ‖h' x‖ ≤ ε := by
+  intro x hx
+  have hab : a ≤ b := hx.1.trans hx.2
+  have hlen : 4 * Real.sqrt (η / L) ≤ b - a := by
+    have h1 : Real.sqrt (η / L) ≤ (b - a) / 4 := by
+      rw [Real.sqrt_le_left (by linarith), div_le_iff₀ hL0]
+      nlinarith
+    linarith
+  have hbound : 2 * Real.sqrt (η * L) ≤ ε := by
+    have h1 : Real.sqrt (η * L) ≤ ε / 2 := by
+      rw [Real.sqrt_le_left (by linarith)]
+      rw [le_div_iff₀ (by positivity)] at hηε
+      nlinarith
+    linarith
+  exact (landau_vector hh hh' hη hL hη0 hL0 hlen x hx).trans hbound
+
+/-- **T6 (qualitative form).** Value accuracy plus a curvature bound gives Jacobian accuracy:
+on a non-degenerate interval `[a, b]`, for every curvature bound `L > 0` and every tolerance
+`ε > 0` there is a value accuracy `η₀ > 0` (namely `min (ε²/(4L)) (L (b − a)²/16)`) such that
+every `h` with `‖h‖ ≤ η₀` and `‖h''‖ ≤ L` on `[a, b]` has `‖h' x‖ ≤ ε` for all `x ∈ [a, b]`.
+This is the positive counterpart of the pre-registered sentence "forward accuracy does not
+certify invertibility" (T1): with the curvature bounded, it does certify the Jacobian. -/
+theorem landau_exists_value_accuracy {a b L ε : ℝ} (hab : a < b) (hL0 : 0 < L) (hε : 0 < ε) :
+    ∃ η₀ : ℝ, 0 < η₀ ∧ ∀ h h' h'' : ℝ → W,
+      (∀ x ∈ Icc a b, HasDerivWithinAt h (h' x) (Icc a b) x) →
+      (∀ x ∈ Icc a b, HasDerivWithinAt h' (h'' x) (Icc a b) x) →
+      (∀ x ∈ Icc a b, ‖h x‖ ≤ η₀) → (∀ x ∈ Icc a b, ‖h'' x‖ ≤ L) →
+      ∀ x ∈ Icc a b, ‖h' x‖ ≤ ε := by
+  have hba : 0 < b - a := sub_pos.mpr hab
+  refine ⟨min (ε ^ 2 / (4 * L)) (L * (b - a) ^ 2 / 16), lt_min (by positivity) (by positivity),
+    fun h h' h'' hh hh' hη hL => ?_⟩
+  exact landau_le_of_value_accuracy hh hh' hη hL (lt_min (by positivity) (by positivity)) hL0
+    hε (min_le_left _ _) (min_le_right _ _)
+
 end Landau
 
 /-! ## The one-dimensional lemma (claim T6) -/
@@ -534,6 +581,86 @@ example : ∀ t ∈ Icc (0 : ℝ) 2, |t| ≤ 2 * Real.sqrt (1 * 1) := by
     (E := fun v : ℝ => (1 : ℝ →L[ℝ] ℝ).smulRight v) (u := 0) (e := 1)
     hδ hη hLip one_pos one_pos (by norm_num)
   simpa using key
+
+/-- **T6 (operator-norm form on a ball).** Let `δ : V → W` be a map between real normed spaces
+(the value error `r̃ − r`) with Fréchet derivative `E v` at every point `v` of the closed ball
+of radius `ρ` around `u` (the Jacobian error `E = J̃ − J`). If `‖δ‖ ≤ η` on the ball, `E` is
+`L`-Lipschitz on the ball in operator norm (a curvature bound), `η > 0`, `L > 0` and
+`ρ ≥ √(η/L)`, then the operator norm of the Jacobian error at the centre satisfies
+`‖E u‖ ≤ 2 √(η L)`: value accuracy plus a curvature bound gives Jacobian accuracy.
+
+Changed vs target: this is `landau_along_line` applied on the diameter `t ∈ [−ρ, ρ]` in every
+unit direction (length `2ρ ≥ 2 √(η/L)`); claim T6 states only the one-dimensional lemma. -/
+theorem landau_opNorm_of_ball {δ : V → W} {E : V → V →L[ℝ] W} {u : V} {ρ η L : ℝ}
+    (hδ : ∀ v ∈ Metric.closedBall u ρ, HasFDerivAt δ (E v) v)
+    (hη : ∀ v ∈ Metric.closedBall u ρ, ‖δ v‖ ≤ η)
+    (hLip : ∀ v ∈ Metric.closedBall u ρ, ∀ w ∈ Metric.closedBall u ρ,
+      ‖E w - E v‖ ≤ L * ‖w - v‖)
+    (hη0 : 0 < η) (hL0 : 0 < L) (hρ : Real.sqrt (η / L) ≤ ρ) :
+    ‖E u‖ ≤ 2 * Real.sqrt (η * L) := by
+  have hρ0 : 0 ≤ ρ := (Real.sqrt_nonneg _).trans hρ
+  refine ContinuousLinearMap.opNorm_le_bound _ (by positivity) fun x => ?_
+  rcases eq_or_ne x 0 with rfl | hx
+  · simp
+  have hxpos : 0 < ‖x‖ := norm_pos_iff.mpr hx
+  -- the unit vector `e = x / ‖x‖`
+  obtain ⟨e, he, hen⟩ : ∃ e : V, x = ‖x‖ • e ∧ ‖e‖ = 1 := by
+    refine ⟨‖x‖⁻¹ • x, ?_, ?_⟩
+    · rw [smul_smul, mul_inv_cancel₀ hxpos.ne', one_smul]
+    · rw [norm_smul, norm_inv, norm_norm, inv_mul_cancel₀ hxpos.ne']
+  have hmem : ∀ t ∈ Icc (-ρ) ρ, u + t • e ∈ Metric.closedBall u ρ := by
+    intro t ht
+    rw [mem_closedBall_iff_norm, add_sub_cancel_left, norm_smul, hen, mul_one, Real.norm_eq_abs]
+    exact abs_le.mpr ht
+  have hLip' : ∀ s ∈ Icc (-ρ) ρ, ∀ t ∈ Icc (-ρ) ρ,
+      ‖E (u + t • e) e - E (u + s • e) e‖ ≤ L * |t - s| := by
+    intro s hs t ht
+    calc ‖E (u + t • e) e - E (u + s • e) e‖
+        = ‖(E (u + t • e) - E (u + s • e)) e‖ := by rw [sub_apply]
+      _ ≤ ‖E (u + t • e) - E (u + s • e)‖ * ‖e‖ := ContinuousLinearMap.le_opNorm _ _
+      _ ≤ L * ‖(u + t • e) - (u + s • e)‖ * ‖e‖ := by
+          gcongr
+          exact hLip _ (hmem s hs) _ (hmem t ht)
+      _ = L * |t - s| := by
+          rw [hen, mul_one, add_sub_add_left_eq_sub, ← sub_smul, norm_smul, hen, mul_one,
+            Real.norm_eq_abs]
+  have key := landau_along_line (δ := δ) (E := E) (u := u) (e := e) (a := -ρ) (b := ρ)
+    (fun t ht => hδ _ (hmem t ht)) (fun t ht => hη _ (hmem t ht)) hLip' hη0 hL0 (by linarith)
+    0 ⟨by linarith, hρ0⟩
+  rw [zero_smul, add_zero] at key
+  calc ‖E u x‖ = ‖x‖ * ‖E u e‖ := by
+        conv_lhs => rw [he]
+        rw [map_smul, norm_smul, norm_norm]
+    _ ≤ ‖x‖ * (2 * Real.sqrt (η * L)) := by gcongr
+    _ = 2 * Real.sqrt (η * L) * ‖x‖ := by ring
+
+/-- Non-vacuity of `landau_opNorm_of_ball`: `V = W = ℝ`, `δ v = v²/2 − 1` with Fréchet
+derivative `E v = (x ↦ x • v)`, centre `u = 1`, radius `ρ = 1 = √(1/1)` (the ball is `[0, 2]`),
+`η = L = 1`; the theorem gives `‖E 1‖ ≤ 2 √(1·1)`. -/
+example : ‖(1 : ℝ →L[ℝ] ℝ).smulRight (1 : ℝ)‖ ≤ 2 * Real.sqrt (1 * 1) := by
+  have hball : ∀ v ∈ Metric.closedBall (1 : ℝ) 1, 0 ≤ v ∧ v ≤ 2 := by
+    intro v hv
+    rw [Real.closedBall_eq_Icc] at hv
+    constructor <;> linarith [hv.1, hv.2]
+  refine landau_opNorm_of_ball (δ := fun v : ℝ => v ^ 2 / 2 - 1)
+    (E := fun v : ℝ => (1 : ℝ →L[ℝ] ℝ).smulRight v) (u := 1) (ρ := 1) (η := 1) (L := 1)
+    ?_ ?_ ?_ one_pos one_pos (by norm_num)
+  · intro v _
+    have h0 : HasDerivAt (fun v : ℝ => v ^ 2 / 2 - 1) v v := by
+      have := (((hasDerivAt_id v).pow 2).div_const 2).sub_const 1
+      simpa using this
+    exact h0.hasFDerivAt
+  · intro v hv
+    obtain ⟨h0, h2⟩ := hball v hv
+    rw [Real.norm_eq_abs, abs_le]
+    constructor <;> nlinarith
+  · intro v _ w _
+    have e1 : (1 : ℝ →L[ℝ] ℝ).smulRight w - (1 : ℝ →L[ℝ] ℝ).smulRight v
+        = (1 : ℝ →L[ℝ] ℝ).smulRight (w - v) := by
+      ext
+      simp
+    rw [e1, ContinuousLinearMap.norm_smulRight_apply]
+    simp
 
 /-- **T6 (on the parameter range).** The vector-valued form of claim T6 on the range
 `[−τ, τ]` of one log-parameter ("each |u_j| ≤ τ"), whose length is `2τ`: if `‖h‖ ≤ η` and
