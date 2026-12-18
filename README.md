@@ -98,14 +98,14 @@ $\theta_c$, with lower and upper bounds $\ell$ and $u$:
 
 ```math
 \theta_c = \ell + (u-\ell)\odot\sigma\big(f_w(z_c)\big), \qquad
-f_w(z) = W_3\tanh\big(W_2\tanh(W_1 z + b_1) + b_2\big) + b_3 \tag{1}
+f_w(z) = W_3\tanh\big(W_2\tanh(W_1 z + b_1) + b_2\big) + b_3 \qquad (1)
 ```
 
 The box model advances the state $x_c$ of each cell by forward Euler steps with forcing $\phi_c$, from the
 initial state $x_c^{\mathrm{IC}}$ to the final step $T$:
 
 ```math
-x_{c,t+1} = \max\big(0, x_{c,t} + \Delta t \cdot F(x_{c,t};\theta_c,\phi_c)\big), \qquad x_{c,0} = x_c^{\mathrm{IC}} \tag{2}
+x_{c,t+1} = \max\big(0, x_{c,t} + \Delta t \cdot F(x_{c,t};\theta_c,\phi_c)\big), \qquad x_{c,0} = x_c^{\mathrm{IC}} \qquad (2)
 ```
 
 The loss is a weighted sum over the regions $a$, evaluated on the final state:
@@ -115,7 +115,7 @@ The loss is a weighted sum over the regions $a$, evaluated on the final state:
 \mathcal{L} &= \sum_a \omega_a \mathcal{L}_a \\
 \mathcal{L}_a &= \frac{\lambda_P}{11}\sum_{f=1}^{11} Z(p_f,\hat y_f) + \lambda_2 Z_{\mathrm{POC}_2} + \lambda_C Z_{\mathrm{Chl}_1} \\
 &\quad + \sum_{o} \lambda_o E(p_o, y_o) + \lambda_\rho \langle \rho^2 \rangle_{\Omega_a}
-\end{aligned} \tag{3}
+\end{aligned} \qquad (3)
 ```
 
 Its gradient with respect to the network weights $w$ is taken by automatic differentiation through all
