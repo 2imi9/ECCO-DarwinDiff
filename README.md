@@ -9,6 +9,24 @@ This repository holds the code, the pre-registered rules and the graded results 
 curated copy of a larger working repository. `SOURCE_MANIFEST.tsv` gives, for every file, the git blob id of
 the original and whether account names or paths were removed from the public copy.
 
+<p align="center">
+  <img src="docs/figures/readme/readme_method.svg" width="100%" alt="Method diagram. A sea-surface-temperature map passes through a small network with shared weights that is applied in every grid cell. A fixed bounds map turns its output into six parameter fields. A two-layer box model runs in every cell with these parameters, and its output is compared with observations and with ECCO-Darwin patterns. The gradient flows back through the box model to the network.">
+</p>
+
+<sub><i>The method. Blue marks real observations, gold marks ECCO-Darwin v05 output compared by shape only,
+and red marks the gradient. Each grid cell runs its own two-layer column, with no transport between cells.
+The network reads sea-surface temperature alone.</i></sub>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/v05_surface_chlorophyll_dark.png">
+    <img src="docs/figures/v05_surface_chlorophyll.png" width="85%" alt="Global map of ECCO-Darwin v05 surface chlorophyll averaged over 1995 to 2017, on a log scale, with the three study regions outlined: equatorial Pacific, subpolar North Atlantic and the Pacific sector of the Southern Ocean.">
+  </picture>
+</p>
+
+<sub><i>The model being fitted: ECCO-Darwin v05 surface chlorophyll (1995–2017 mean, log scale), with the
+three regions in which the fit is graded.</i></sub>
+
 ## Main findings
 
 Two independent sets of 50 seeds, graded by rules fixed before the runs
