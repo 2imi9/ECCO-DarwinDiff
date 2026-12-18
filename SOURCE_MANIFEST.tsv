@@ -30,7 +30,7 @@ scripts/fetch/geotraces.sh	scripts/fetch/geotraces.sh	ad7cd272b0c2ed75fece07029e
 scripts/fetch/iron_forcing.sh	scripts/fetch/iron_forcing.sh	2e99d754dddf5821005ead7c34b42feed9be8a90	yes
 scripts/grade_recovery.py	scripts/grade_recovery.py	c09e70e95961071821899cb9c67c88b794ce68a0	no
 scripts/physics_verify.py	scripts/physics_verify.py	d9cdcc2ee91078e747c2c57818ae100eebf22104	no
-README.md	scripts/release/README_public.md	f64729e53a03143e67d1c2fd78e836cd978b7a15	no
+README.md	scripts/release/README_public.md	b458280fb0362fd61f6abba3478646d6865c3c22	no
 .gitignore	scripts/release/gitignore_public	82a5f2042cd34350fd1da8b9929d9f4f3eb30735	no
 .github/workflows/tests.yml	scripts/release/tests_public.yml	b245b37b8bd39baf5edc88a9911bdb9eb31f25fc	no
 scripts/run_v3.0_joint_multi_aoi.py	scripts/run_v3.0_joint_multi_aoi.py	494cef6b54d8f605e86e2685a660096e99fc317a	no
@@ -152,3 +152,6 @@ uv.lock	uv.lock	4a8a212d7a79042450eab454c462d69dfc353e3e	no
 docs/figures/readme/readme_method.svg	docs/figures/readme/readme_method.svg	b789bb609dc9d60ded2a0653e1d44da7f92e10e1	no
 docs/figures/v05_surface_chlorophyll.png	docs/figures/v05_surface_chlorophyll.png	4e4add066d727d07f532ef8799f642c86372dd48	no
 docs/figures/v05_surface_chlorophyll_dark.png	docs/figures/v05_surface_chlorophyll_dark.png	29a90c7fb3ae76b69cdab8e5cc9eeb085889db9c	no
+docs/figures/fig_paper1_results.svg	docs/figures/fig_paper1_results.svg	906de1bc3062bf23f588e87586aefc21c332f09c	no
+docs/figures/fig_paper1_results.pdf	docs/figures/fig_paper1_results.pdf	dd48aafad14be1d60077d1c5340d160f5cd4ef3b	no
+scripts/make_paper1_results_figure.py	scripts/make_paper1_results_figure.py	57f330c0c9f264079da34b78149e340175ff6610	no
