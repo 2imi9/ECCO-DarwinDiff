@@ -76,13 +76,13 @@ def main() -> None:
 
     plt.rcParams.update({
         "font.family": "sans-serif",
-        "font.sans-serif": ["Arial", "Helvetica", "Liberation Sans", "Nimbus Sans", "DejaVu Sans"],
+        "font.sans-serif": ["Arial", "Helvetica", "Nimbus Sans", "Liberation Sans", "DejaVu Sans"],
         "font.size": 9, "axes.labelsize": 9, "xtick.labelsize": 9, "ytick.labelsize": 9,
         "legend.fontsize": 8.5, "axes.linewidth": 0.8, "axes.edgecolor": "black",
         "text.color": "black", "axes.labelcolor": "black", "xtick.color": "black", "ytick.color": "black",
-        "svg.fonttype": "none", "pdf.fonttype": 42,
+        "svg.fonttype": "path", "pdf.fonttype": 42,
     })
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(8.8, 3.2), gridspec_kw={"width_ratios": [1.3, 1.0]})
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(9.0, 3.0), gridspec_kw={"width_ratios": [1.3, 1.0]})
 
     # ---- a: seeds passing ---------------------------------------------------------------
     keys = ["alpfe", "scav_rat", "dg_eqpac", "dg_natls", "dg_south", "R_PICPOC"]
@@ -117,7 +117,7 @@ def main() -> None:
                  Patch(fc=ORANGE, ec="black", lw=0.5, label="Real targets, run 1"),
                  Patch(fc=ORANGE2, ec="black", lw=0.5, label="Real targets, run 2"),
                  Line2D([0], [0], color="black", lw=1.6, label="Untrained control")],
-        loc="upper center", bbox_to_anchor=(0.5, -0.31), ncol=3, frameon=False,
+        loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=2, frameon=False,
         handlelength=1.2, columnspacing=1.2, handletextpad=0.5)
     ax.text(-0.11, 1.03, "a", transform=ax.transAxes, fontsize=11, va="bottom")
 
@@ -148,7 +148,7 @@ def main() -> None:
         + [Line2D([0], [0], marker="o", color="black", mfc="black", lw=0, ms=4.5, label="Run 1"),
            Line2D([0], [0], marker="o", color="black", mfc="white", lw=0, ms=4.5, label="Run 2"),
            Patch(fc="0.9", ec="none", label="Within 40 %")],
-        loc="upper center", bbox_to_anchor=(0.5, -0.27), ncol=2, frameon=False,
+        loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=2, frameon=False,
         handletextpad=0.3, columnspacing=1.0)
     bx.text(-0.2, 1.03, "b", transform=bx.transAxes, fontsize=11, va="bottom")
 

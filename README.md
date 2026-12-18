@@ -10,7 +10,7 @@ curated copy of a larger working repository. `SOURCE_MANIFEST.tsv` gives, for ev
 the original and whether account names or paths were removed from the public copy.
 
 <p align="center">
-  <img src="docs/figures/readme/readme_method.svg" width="100%" alt="Method diagram. A sea-surface-temperature map passes through a small network with shared weights that is applied in every grid cell. A fixed bounds map turns its output into six parameter fields. A two-layer box model runs in every cell with these parameters, and its output is compared with observations and with ECCO-Darwin patterns. The gradient flows back through the box model to the network.">
+  <img src="docs/figures/fig_method.svg" width="100%" alt="Method diagram. A sea-surface-temperature map passes through a small network with shared weights that is applied in every grid cell. A fixed bounds map turns its output into six parameter fields. A two-layer box model runs in every cell with these parameters, and its output is compared with observations and with ECCO-Darwin patterns. The gradient flows back through the box model to the network.">
 </p>
 
 <sub><i>The method. Blue marks real observations, gold marks ECCO-Darwin v05 output compared by shape only,
