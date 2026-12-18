@@ -96,26 +96,46 @@ Published values are the optimised values of Carroll et al. (2020). The upper bo
 The network maps the standardised sea-surface temperature $z_c$ of cell $c$ to bounded parameters
 $\theta_c$, with lower and upper bounds $\ell$ and $u$:
 
-$$\theta_c = \ell + (u-\ell)\odot\sigma\big(f_w(z_c)\big), \qquad f_w(z) = W_3\tanh\big(W_2\tanh(W_1 z + b_1) + b_2\big) + b_3 .$$
+```math
+\theta_c = \ell + (u-\ell)\odot\sigma\big(f_w(z_c)\big), \qquad
+f_w(z) = W_3\tanh\big(W_2\tanh(W_1 z + b_1) + b_2\big) + b_3 \tag{1}
+```
 
 The box model advances the state $x_c$ of each cell by forward Euler steps with forcing $\phi_c$, from the
 initial state $x_c^{\mathrm{IC}}$ to the final step $T$:
 
-$$x_{c,t+1} = \max\big(0,\; x_{c,t} + \Delta t\, F(x_{c,t};\theta_c,\phi_c)\big), \qquad x_{c,0} = x_c^{\mathrm{IC}} .$$
+```math
+x_{c,t+1} = \max\big(0, x_{c,t} + \Delta t \cdot F(x_{c,t};\theta_c,\phi_c)\big), \qquad x_{c,0} = x_c^{\mathrm{IC}} \tag{2}
+```
 
 The loss is a weighted sum over the regions $a$, evaluated on the final state:
 
-$$\mathcal{L} = \sum_a \omega_a\,\mathcal{L}_a, \qquad \mathcal{L}_a = \frac{\lambda_P}{11}\sum_{f=1}^{11} Z(p_f,\hat y_f) + \lambda_2 Z_{\mathrm{POC}_2} + \lambda_C Z_{\mathrm{Chl}_1} + \sum_{o} \lambda_o\,E(p_o, y_o) + \lambda_\rho \langle \rho^2 \rangle_{\Omega_a} .$$
+```math
+\begin{aligned}
+\mathcal{L} &= \sum_a \omega_a \mathcal{L}_a \\
+\mathcal{L}_a &= \frac{\lambda_P}{11}\sum_{f=1}^{11} Z(p_f,\hat y_f) + \lambda_2 Z_{\mathrm{POC}_2} + \lambda_C Z_{\mathrm{Chl}_1} \\
+&\quad + \sum_{o} \lambda_o E(p_o, y_o) + \lambda_\rho \langle \rho^2 \rangle_{\Omega_a}
+\end{aligned} \tag{3}
+```
+
+Its gradient with respect to the network weights $w$ is taken by automatic differentiation through all
+$T$ steps (4 in the diagram).
 
 $Z$ compares a model field $p$ with its ECCO-Darwin target $y$ by shape only, and $E$ compares it with
 sparse measurements on the cells $M$ that have them:
 
-$$Z(p,\hat y) = \Big\langle \Big(\frac{p_c-\bar p}{s_p} - \hat y_c\Big)^2 \Big\rangle_{\Omega_a}, \qquad \hat y_c = \frac{y_c-\bar y}{s_y}, \qquad E(p,y) = \frac{\sum_{c\in M}(p_c-y_c)^2}{\sum_{c\in M} y_c^2} .$$
+```math
+Z(p,\hat y) = \Big\langle \Big(\frac{p_c-\bar p}{s_p} - \hat y_c\Big)^2 \Big\rangle_{\Omega_a}, \qquad
+\hat y_c = \frac{y_c-\bar y}{s_y}, \qquad
+E(p,y) = \frac{\sum_{c\in M}(p_c-y_c)^2}{\sum_{c\in M} y_c^2}
+```
 
 The last term asks that surface dissolved iron is in balance at the end of the run. Its residual $\rho_c$
 is the relative change of surface iron over one further step of the same box model:
 
-$$\rho_c = \frac{\mathrm{Fe}_{1}(x_{c,T+1}) - \mathrm{Fe}_{1}(x_{c,T})}{\Delta t\;\mathrm{Fe}_{1}(x_{c,T})} .$$
+```math
+\rho_c = \frac{\mathrm{Fe}_{1}(x_{c,T+1}) - \mathrm{Fe}_{1}(x_{c,T})}{\Delta t \cdot \mathrm{Fe}_{1}(x_{c,T})}
+```
 
 An earlier version wrote this balance by hand and left out two processes that the box model has. That
 version was not zero at the true parameters and prevented the recovery of `scav_rat` even from the model's
