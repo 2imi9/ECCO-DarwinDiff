@@ -18,14 +18,11 @@ and red marks the gradient. Each grid cell runs its own two-layer column, with n
 The network reads sea-surface temperature alone.</i></sub>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/v05_surface_chlorophyll_dark.png">
-    <img src="docs/figures/v05_surface_chlorophyll.png" width="85%" alt="Global map of ECCO-Darwin v05 surface chlorophyll averaged over 1995 to 2017, on a log scale, with the three study regions outlined: equatorial Pacific, subpolar North Atlantic and the Pacific sector of the Southern Ocean.">
-  </picture>
+  <img src="docs/figures/fig_regions.svg" width="85%" alt="Global map of ECCO-Darwin v05 sea-surface temperature averaged over 1995 to 2017, with the three study regions outlined as rectangles: equatorial Pacific (5 S to 15 N, 160 W to 110 W), North Atlantic (50 N to 65 N, 40 W to 10 W) and Southern Ocean (65 S to 50 S, 180 to 100 W).">
 </p>
 
-<sub><i>The model being fitted: ECCO-Darwin v05 surface chlorophyll (1995–2017 mean, log scale), with the
-three regions in which the fit is graded.</i></sub>
+<sub><i>The three regions in which the fit is graded, on ECCO-Darwin v05 sea-surface temperature (1995–2017
+mean), the only input of the network. Drawn by <code>scripts/make_region_map.py</code>.</i></sub>
 
 ## Main findings
 
