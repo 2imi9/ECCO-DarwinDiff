@@ -1,0 +1,28 @@
+# Paper-1 rerun Job A (#257): one row per arm, in array order (task = row*5 + chunk, seeds chunk*10..+9).
+# Columns (TAB separated): TAG  NULL_TAG  OVERRIDES
+#   OVERRIDES are applied on top of the A1 base = scripts/configs/flagship_geo1.sh + $P1_NEW (lib.sh).
+#   K= (empty value) UNSETS K. Macros: LEGACY, NULL, OBS (expanded in lib.sh). "-" = no override.
+#   NULL_TAG "-" marks the row as itself a null. The grader reads each fitted arm against NULL_TAG.
+# Owner decisions: PAPER1_SCOPE_FREEZE_2026-12-14 sections 5a and 9, decision sheet C1-C7.
+# A12 and A13 are dropped (C6; A13 never on the sheet). A9 is DT 0.0625 / 800 steps (C2).
+A1_fs	A2_null	-
+A2_null	-	NULL
+A3_gs	A2_null	GLOBAL_SCALAR=1
+A4_aoff	A2_null	DANIELS_RPICPOC_W=0
+A5_so_fs	A6_so_null	AOIS=southernoceanpac DANIELS_RPICPOC_W=0 POSI_W=0
+A6_so_null	-	AOIS=southernoceanpac DANIELS_RPICPOC_W=0 POSI_W=0 NULL
+A7_na_fs	A8_na_null	AOIS=natlsubpolar
+A8_na_null	-	AOIS=natlsubpolar NULL
+A9_dt0625	A2_null	DT_DAYS=0.0625 N_STEPS=800
+A10_leg_fs	A11_leg_null	LEGACY
+A11_leg_null	-	LEGACY NULL
+A14_obs_fs	A15_obs_null	OBS
+A15_obs_null	-	OBS NULL
+A16_gso_eq_fs	A16_gso_eq_null	OBS GLOBAL_SCALAR=1 AOIS=eqpac
+A16_gso_eq_null	-	OBS GLOBAL_SCALAR=1 AOIS=eqpac NULL
+A16_gso_na_fs	A16_gso_na_null	OBS GLOBAL_SCALAR=1 AOIS=natlsubpolar
+A16_gso_na_null	-	OBS GLOBAL_SCALAR=1 AOIS=natlsubpolar NULL
+A16_gso_so_fs	A16_gso_so_null	OBS GLOBAL_SCALAR=1 AOIS=southernoceanpac DANIELS_RPICPOC_W=0 POSI_W=0
+A16_gso_so_null	-	OBS GLOBAL_SCALAR=1 AOIS=southernoceanpac DANIELS_RPICPOC_W=0 POSI_W=0 NULL
+A17_nodarwin	A2_null	DARWIN_PATTERN_W=0 POC_SUB_W=0 CHL1_W_EXTRA=0
+A18_twin	A2_null	TWIN_TARGET=end TWIN_ANCHORS=1

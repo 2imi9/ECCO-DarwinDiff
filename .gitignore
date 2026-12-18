@@ -1,0 +1,13 @@
+# data and run outputs are never tracked
+data/*
+!data/README.md
+runs/
+scripts/*_cache*.pt
+scripts/*_cache*.npz
+*.nc
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/

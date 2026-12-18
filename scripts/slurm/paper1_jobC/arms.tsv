@@ -1,0 +1,24 @@
+# Paper-1 corrected rerun, Job C (#257): one row per arm, in array order (task = row*5 + chunk, 10 seeds per chunk).
+# Columns (TAB separated): TAG  NULL_TAG  OVERRIDES, read by lib.sh exactly as in Job A.
+# Against Job A: the base has the exact iron term and the smaller time step (lib.sh P1_NEW); the single-basin arms
+# A5-A8 are dropped; A19-A21 are new self-twins (noise in the targets, and no Darwin-type targets).
+A1_fs	A2_null	-
+A2_null	-	NULL
+A3_gs	A2_null	GLOBAL_SCALAR=1
+A4_aoff	A2_null	DANIELS_RPICPOC_W=0
+A9_dtcheck	A2_null	DTCHECK
+A10_leg_fs	A11_leg_null	LEGACY
+A11_leg_null	-	LEGACY NULL
+A14_obs_fs	A15_obs_null	OBS
+A15_obs_null	-	OBS NULL
+A16_gso_eq_fs	A16_gso_eq_null	OBS GLOBAL_SCALAR=1 AOIS=eqpac
+A16_gso_eq_null	-	OBS GLOBAL_SCALAR=1 AOIS=eqpac NULL
+A16_gso_na_fs	A16_gso_na_null	OBS GLOBAL_SCALAR=1 AOIS=natlsubpolar
+A16_gso_na_null	-	OBS GLOBAL_SCALAR=1 AOIS=natlsubpolar NULL
+A16_gso_so_fs	A16_gso_so_null	OBS GLOBAL_SCALAR=1 AOIS=southernoceanpac DANIELS_RPICPOC_W=0 POSI_W=0
+A16_gso_so_null	-	OBS GLOBAL_SCALAR=1 AOIS=southernoceanpac DANIELS_RPICPOC_W=0 POSI_W=0 NULL
+A17_nodarwin	A2_null	DARWIN_PATTERN_W=0 POC_SUB_W=0 CHL1_W_EXTRA=0
+A18_twin	A2_null	TWIN_TARGET=end TWIN_ANCHORS=1
+A19_twin_noise10	A2_null	TWIN_TARGET=end TWIN_ANCHORS=1 TWIN_NOISE=0.1
+A20_twin_noise30	A2_null	TWIN_TARGET=end TWIN_ANCHORS=1 TWIN_NOISE=0.3
+A21_twin_fewobs	A2_null	TWIN_TARGET=end TWIN_ANCHORS=1 DARWIN_PATTERN_W=0 POC_SUB_W=0 CHL1_W_EXTRA=0
