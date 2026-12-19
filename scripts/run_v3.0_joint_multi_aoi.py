@@ -271,7 +271,7 @@ GLODAP_ROOT = Path(os.environ.get(
 # Daniels et al. 2018 CP:PP compilation (PANGAEA 888182) — the real,
 # Darwin-INDEPENDENT R_PICPOC (rain-ratio) anchor. Used ONLY when
 # DANIELS_RPICPOC_W>0. Default follows the repo data/ convention; override with
-# DANIELS_DATA_PATH for the on-disk / cluster copy (/projects/schultz/qi.zim).
+# DANIELS_DATA_PATH for the on-disk / cluster copy (/projects/GROUP/USER).
 DANIELS_PATH = Path(os.environ.get(
     "DANIELS_DATA_PATH",
     str(Path(__file__).resolve().parents[1] / "data" / "daniels"

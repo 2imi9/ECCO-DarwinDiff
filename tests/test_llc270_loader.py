@@ -5,7 +5,7 @@ tmp directory, which avoids needing the real 50+ GB-per-tracer LLC270
 data on disk. The xmitgcm-based open path is covered by an integration-
 style test guarded by an opt-in env var (``DARWINDIFF_TEST_LLC270=1``)
 that hits the real ``D:\\ecco_darwin_v5\\`` data when available — keeps
-CI fast while still letting Lucas validate end-to-end locally.
+CI fast while still letting a developer validate end-to-end locally.
 """
 
 from __future__ import annotations

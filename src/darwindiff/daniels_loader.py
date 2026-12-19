@@ -83,7 +83,7 @@ from darwindiff.ecco_darwin_loader import AOI
 
 # Default on-disk path. The raw .tab is gitignored under data/daniels/; override
 # with the ``DANIELS_DATA_PATH`` env var at the call site (e.g. the cluster copy
-# under /projects/schultz/qi.zim). Anchored to the repo via __file__ so it works
+# under /projects/GROUP/USER). Anchored to the repo via __file__ so it works
 # regardless of the process CWD, mirroring the GLODAP loader convention.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DANIELS_PATH: Path = (

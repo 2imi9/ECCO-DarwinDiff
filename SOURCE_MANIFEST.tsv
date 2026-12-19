@@ -32,7 +32,7 @@ scripts/grade_recovery.py	scripts/grade_recovery.py	c09e70e95961071821899cb9c67c
 scripts/physics_verify.py	scripts/physics_verify.py	d9cdcc2ee91078e747c2c57818ae100eebf22104	no
 .gitignore	scripts/release/gitignore_public	82a5f2042cd34350fd1da8b9929d9f4f3eb30735	no
 .github/workflows/tests.yml	scripts/release/tests_public.yml	b245b37b8bd39baf5edc88a9911bdb9eb31f25fc	no
-scripts/run_v3.0_joint_multi_aoi.py	scripts/run_v3.0_joint_multi_aoi.py	494cef6b54d8f605e86e2685a660096e99fc317a	no
+scripts/run_v3.0_joint_multi_aoi.py	scripts/run_v3.0_joint_multi_aoi.py	494cef6b54d8f605e86e2685a660096e99fc317a	yes
 scripts/slurm/paper1_jobA/arms.tsv	scripts/slurm/paper1_jobA/arms.tsv	6795448ae5585dbbf110506631489e53a7ab3553	no
 scripts/slurm/paper1_jobA/inputs.md5	scripts/slurm/paper1_jobA/inputs.md5	6566fd1145f3c77c6ce052462f93ad9f292cacf5	no
 scripts/slurm/paper1_jobA/lib.sh	scripts/slurm/paper1_jobA/lib.sh	7e9057403b07ea0addf016dfe340cf0de568933e	yes
@@ -53,7 +53,7 @@ src/darwindiff/carroll6_5pft_2layer.py	src/darwindiff/carroll6_5pft_2layer.py	33
 src/darwindiff/closures.py	src/darwindiff/closures.py	5ade6880c05c1828c7e233f50eba1208fd558ba5	no
 src/darwindiff/cochran_gp15_po_pb_loader.py	src/darwindiff/cochran_gp15_po_pb_loader.py	8c2f9646612afcd98ed10cecfb60fd8036a18223	no
 src/darwindiff/contract.py	src/darwindiff/contract.py	261f0753de865d5ac96e9b91602a3a42492840f4	no
-src/darwindiff/daniels_loader.py	src/darwindiff/daniels_loader.py	98bb84bcee0c7b4c3a2c63307ed895036861a599	no
+src/darwindiff/daniels_loader.py	src/darwindiff/daniels_loader.py	98bb84bcee0c7b4c3a2c63307ed895036861a599	yes
 src/darwindiff/diagnostics.py	src/darwindiff/diagnostics.py	9211aaa181c668e23f402deae08de2cb4eea523b	no
 src/darwindiff/e2s/__init__.py	src/darwindiff/e2s/__init__.py	fca223d6c88d48018359d0b1824c42d21cbeb43f	no
 src/darwindiff/e2s/datasource.py	src/darwindiff/e2s/datasource.py	fe0dedd64ae3c64dd69a1e6a7e9903ebca5ac44c	no
@@ -118,7 +118,7 @@ tests/test_held_out_obs.py	tests/test_held_out_obs.py	65e8c28903e3aecfb7ab5d9baf
 tests/test_heldout_persistence.py	tests/test_heldout_persistence.py	2510cdff7957e0a699d372359f748b5269dc6237	no
 tests/test_integrators.py	tests/test_integrators.py	f29ae616af4f04748252acd6dd88f158b635ffa8	no
 tests/test_iron_forcing_loader.py	tests/test_iron_forcing_loader.py	37f8917160fd4d98dcceab6d76991dd9022a7abe	no
-tests/test_llc270_loader.py	tests/test_llc270_loader.py	1d647274a605922691f810fa08085669d4737e64	no
+tests/test_llc270_loader.py	tests/test_llc270_loader.py	1d647274a605922691f810fa08085669d4737e64	yes
 tests/test_logspace_run_claims.py	tests/test_logspace_run_claims.py	8f591e7d7d86a9af8abd2f1ad97241d958aa9122	no
 tests/test_loss_target_provenance.py	tests/test_loss_target_provenance.py	33d596a2eceaeb135532866c55f292a37ed2f082	no
 tests/test_loss_term_coverage_provenance.py	tests/test_loss_term_coverage_provenance.py	803284202bd6a410970f88032a3a171fe3f7d2e3	no
