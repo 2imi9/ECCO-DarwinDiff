@@ -11,7 +11,7 @@
 # Paper-1 corrected rerun, Job C (#257): 20 arms (arms.tsv) x 5 chunks of 10 seeds. task = row*5 + chunk.
 # The ONE argument is the first seed: 200 = main run (seeds 200-249), 250 = replication (250-299).
 # The pre-registration must be committed before this is submitted. From the staged tree, after stage.sbatch:
-#   ssh aicr 'cd /scratch/USER/paper1rerun/tree_<sha> && sbatch scripts/slurm/paper1_jobC/run.sbatch 200'
+#   ssh CLUSTER 'cd /scratch/USER/paper1rerun/tree_<sha> && sbatch scripts/slurm/paper1_jobC/run.sbatch 200'
 set -uo pipefail
 P1_TREE=${SLURM_SUBMIT_DIR:?}
 cd "$P1_TREE" || exit 3

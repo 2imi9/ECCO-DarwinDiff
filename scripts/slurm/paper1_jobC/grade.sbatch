@@ -1,7 +1,7 @@
 #!/bin/bash -l
 #SBATCH --account=SLURM_ACCOUNT
 #SBATCH -p cpu
-#SBATCH --exclude=w0002
+# (one node of the original cluster was excluded here)
 #SBATCH -c 2
 #SBATCH --mem=16G
 #SBATCH -t 1:00:00
@@ -35,7 +35,7 @@
 #
 # DURABLE COPY (documented, NOT executed by this script; /scratch purges at 30 days). After
 # reading the GRADED log, from the login node:
-#   ssh aicr 'sbatch -A SLURM_ACCOUNT -p cpu -c 1 -t 0:30:00 --wrap "rsync -a /scratch/USER/paper1rerun/jobA_<sha>/ /work/GROUP/SLURM_ACCOUNT/runs/paper1rerun_jobA_<YYYY-MM-DD>/"'
+#   ssh CLUSTER 'sbatch -A SLURM_ACCOUNT -p cpu -c 1 -t 0:30:00 --wrap "rsync -a /scratch/USER/paper1rerun/jobA_<sha>/ /work/GROUP/SLURM_ACCOUNT/runs/paper1rerun_jobA_<YYYY-MM-DD>/"'
 # and record the destination and `sacct` ids in the Job A record commit.
 set -uo pipefail
 P1_TREE=${SLURM_SUBMIT_DIR:?}

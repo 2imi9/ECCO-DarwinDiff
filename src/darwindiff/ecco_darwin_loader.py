@@ -8,7 +8,8 @@ monthly snapshots (Jan 1995 to Dec 2017) at 1 x 1 deg lat/lon. **Surface only.**
 
 Variables included:
 
-- Carbonate system: ``CO2_flux`` (mol C/m^2/s), ``pCO2`` (atm), ``apCO2`` (atm)
+- Carbonate system: ``CO2_flux`` (mmol C/m^2/s: the values fit mmol, not mol; see
+  docs/findings/2026-12-19_addendum_paper1_box_vs_darwin_forward_fix.md), ``pCO2`` (atm), ``apCO2`` (atm)
 - Physics: ``SST`` (degC), ``SSS`` (psu), ``mldDepth`` (m), ``windSpeed`` (m/s),
   ``seaIceArea`` (fraction)
 - Phytoplankton chlorophyll for the 5 Darwin 3 PFTs: ``Chl1``, ``Chl2``,

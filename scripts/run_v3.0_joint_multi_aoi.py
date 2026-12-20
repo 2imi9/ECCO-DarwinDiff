@@ -335,6 +335,44 @@ PINN_DFE1_EXACT = os.environ.get("PINN_DFE1_EXACT", "0")
 if PINN_DFE1_EXACT not in ("0", "1"):
     raise ValueError(f"PINN_DFE1_EXACT={PINN_DFE1_EXACT!r}: use 1 or 0 / unset")
 PINN_DFE1_EXACT = PINN_DFE1_EXACT == "1"
+# PCO2_ATM_UATM=1 (2026-12-19, default OFF): convert the atmospheric CO2 pressure read from the target cache
+# (`apCO2`, in atm, about 0.00038) to micro-atm, the unit co2_flux expects (carbonate.py; PCO2_ATM_DEFAULT =
+# 405 is already micro-atm and is NOT multiplied). Off = the field is passed unchanged, exactly as in every
+# earlier run of this driver. The conversion is done once, where each AOI bundle reads the field, so every
+# use downstream (box step, training loss, twin targets, PINN steps, clamp counter, PCO2_CHANNEL) sees the
+# same values. See docs/findings/2026-12-19_addendum_paper1_pco2_unit_test.md.
+PCO2_ATM_UATM = os.environ.get("PCO2_ATM_UATM", "0")
+if PCO2_ATM_UATM not in ("0", "1"):
+    raise ValueError(f"PCO2_ATM_UATM={PCO2_ATM_UATM!r}: use 1 or 0 / unset")
+PCO2_ATM_UATM = PCO2_ATM_UATM == "1"
+PCO2_ATM_UATM_RANGE = (200.0, 600.0)   # micro-atm; a converted field outside this is not in atm
+PCO2_ATM_RANGE_BY_AOI: dict = {}       # aoi key -> [min, max] of the finite field as used (recorded)
+
+
+def _pco2_atm_as_used(field, aoi_key: str):
+    """The cached atmospheric pCO2 field as the run uses it. Off: the SAME object, untouched.
+    On: field * 1e6 (atm -> micro-atm) as float32, NaN kept (the NaN fallback is applied later, unscaled),
+    and every finite value must lie in PCO2_ATM_UATM_RANGE. Records the finite range either way."""
+    out = field
+    if PCO2_ATM_UATM:
+        out = (np.asarray(field, dtype=np.float64) * 1.0e6).astype(np.float32)
+    arr = np.asarray(out)
+    fin = arr[np.isfinite(arr)]
+    if PCO2_ATM_UATM:
+        lo, hi = PCO2_ATM_UATM_RANGE
+        if fin.size == 0:
+            raise ValueError(f"PCO2_ATM_UATM=1: {aoi_key} atmospheric pCO2 field has no finite value")
+        if float(fin.min()) < lo or float(fin.max()) > hi:
+            raise ValueError(
+                f"PCO2_ATM_UATM=1: {aoi_key} atmospheric pCO2 after x1e6 spans "
+                f"[{float(fin.min()):.6g}, {float(fin.max()):.6g}] micro-atm, outside [{lo:g}, {hi:g}]: "
+                f"the cached field is not in atm as assumed. Refusing to run.")
+    PCO2_ATM_RANGE_BY_AOI[aoi_key] = ([float(fin.min()), float(fin.max())] if fin.size else None)
+    print(f"  atmospheric pCO2 ({aoi_key}): PCO2_ATM_UATM={int(PCO2_ATM_UATM)}, finite range "
+          f"{PCO2_ATM_RANGE_BY_AOI[aoi_key]} over {fin.size} cells; NaN cells -> {PCO2_ATM_DEFAULT} (unscaled)")
+    return out
+
+
 PINN_TYPE = os.environ.get("NB23_PINN_TYPE", "drift").lower()
 
 # TIME_MEAN_LOSS: compare the model's TIME MEAN over the integration window to the target,
@@ -901,6 +939,8 @@ print(f"Seeds: {SEEDS} (N={N_SEEDS})")
 print(f"Config: fet_w={FET_W}, pinn_w={PINN_W}, geo_surf_w={GEOTRACES_W}, "
       f"geo_sub_w={GEOTRACES_SUB_W}, poc_sub_w={POC_SUB_W}, darwin_ic={USE_DARWIN_IC}")
 print(f"        epochs={N_EPOCHS}, subsurface depth: [{SUB_DEPTH_MIN}, {SUB_DEPTH_MAX}] m")
+print(f"        pinn_dfe1_exact={PINN_DFE1_EXACT}, pco2_atm_uatm={PCO2_ATM_UATM} "
+      f"({'cached apCO2 x1e6, atm -> micro-atm' if PCO2_ATM_UATM else 'cached apCO2 passed unchanged (atm)'})")
 if DANIELS_RPICPOC_W > 0:
     print(f"        daniels_rpicpoc_w={DANIELS_RPICPOC_W} (real CP:PP anchor, "
           f"depth<={DANIELS_DEPTH_MAX}m), per-AOI mult={DANIELS_AOI_W}")
@@ -1084,7 +1124,7 @@ def _load_aoi_bundle_native(aoi_key: str) -> dict:
     targets = _load_or_build_target_cache(aoi)
 
     sst = targets["sst"]; sss = targets["sss"]; wind = targets["wind"]; mld = targets["mld"]
-    pco2_atm_field = targets["pco2_atm_field"]; chl_per_pft = targets["chl_per_pft"]
+    pco2_atm_field = _pco2_atm_as_used(targets["pco2_atm_field"], aoi_key); chl_per_pft = targets["chl_per_pft"]
     fet_binned = targets["fet_binned"]; poc_binned = targets["poc_binned"]
     pic_binned = targets["pic_binned"]; dic_binned = targets["dic_binned"]
     alk_binned = targets["alk_binned"]; co2_flux_darwin = targets["co2_flux_obs"]
@@ -1278,7 +1318,7 @@ def load_aoi_bundle(aoi_key: str) -> dict:
 
     sst = targets["sst"]; sss = targets["sss"]; wind = targets["wind"]
     mld = targets["mld"]
-    pco2_atm_field = targets["pco2_atm_field"]
+    pco2_atm_field = _pco2_atm_as_used(targets["pco2_atm_field"], aoi_key)   # PCO2_ATM_UATM; off = unchanged
     chl_per_pft = targets["chl_per_pft"]
     fet_binned = targets["fet_binned"]
     poc_binned = targets["poc_binned"]
@@ -3111,6 +3151,8 @@ if __name__ == "__main__":
             "twin_noise": TWIN_NOISE,
             "pinn_dfe2_w": PINN_DFE2_W,
             "pinn_dfe1_exact": PINN_DFE1_EXACT,
+            "pco2_atm_uatm": PCO2_ATM_UATM,
+            "pco2_atm_range_per_aoi": {k: PCO2_ATM_RANGE_BY_AOI.get(k) for k in AOIS_KEYS},
             "fixed_pft_rates_legacy": _FIXED_PFT_RATES_LEGACY == "1",
             "black_alpfe_w": BLACK_ALPFE_W,
             "n_black_programs_per_aoi": {b["key"]: b["n_black"] for b in bundles},
